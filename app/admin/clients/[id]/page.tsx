@@ -95,6 +95,8 @@ export default async function ClientDetail({ params }: { params: { id: string } 
             <dl className="mt-4 space-y-3 text-sm">
               <Row label="Niche" value={c.niche} />
               <Row label="Digital twin" value={c.twinStatus} />
+              <FileRow label="Training clip" url={c.twinClipUrl} />
+              <FileRow label="Logo" url={c.logoUrl} />
               <Row label="Approve before posting" value={c.approveBeforePosting ? "On" : "Off"} />
               <Row label="Joined" value={new Date(c.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })} />
             </dl>
@@ -125,6 +127,23 @@ function Row({ label, value }: { label: string; value: string }) {
     <div className="flex items-center justify-between">
       <dt className="text-ink/45">{label}</dt>
       <dd className="font-medium capitalize text-ink">{value}</dd>
+    </div>
+  );
+}
+
+function FileRow({ label, url }: { label: string; url: string | null }) {
+  return (
+    <div className="flex items-center justify-between">
+      <dt className="text-ink/45">{label}</dt>
+      <dd className="font-medium text-ink">
+        {url ? (
+          <a href={url} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">
+            Open file
+          </a>
+        ) : (
+          <span className="text-ink/40">Not uploaded</span>
+        )}
+      </dd>
     </div>
   );
 }

@@ -21,6 +21,8 @@ model Agent {
   creditsUsed          Int             @default(0)
   approveBeforePosting Boolean         @default(true)
   twinStatus           String          @default("none") // none | training | ready
+  twinClipUrl          String? // uploaded training clip (Vercel Blob), used to create the HeyGen twin
+  logoUrl              String? // uploaded logo (Vercel Blob)
   brandPrimary         String          @default("#2F6BFF")
   brandSecondary       String          @default("#1B5FAD")
   logoLabel            String          @default("PE")

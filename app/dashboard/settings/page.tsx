@@ -5,11 +5,12 @@ import { Topbar } from "@/components/dashboard/Topbar";
 import { useDashboard } from "@/components/DashboardProvider";
 import { PLANS, platformLabel } from "@/lib/mock-data";
 import { startCheckout } from "@/app/billing-actions";
-import { updateProfile, toggleSocial, setApprove as persistApprove, createTwin } from "@/app/settings-actions";
+import { updateProfile, toggleSocial, setApprove as persistApprove } from "@/app/settings-actions";
+import { FileUpload } from "@/components/dashboard/FileUpload";
 import { CheckCircle2, Clock, Plus } from "lucide-react";
 
 export default function SettingsPage() {
-  const { agent, socials } = useDashboard();
+  const { agent, socials, storageEnabled } = useDashboard();
   const [approve, setApprove] = useState(agent.approveBeforePosting);
   const plan = PLANS.find((p) => p.name === agent.plan) ?? PLANS[1];
 
@@ -51,14 +52,32 @@ export default function SettingsPage() {
               </div>
             </div>
           </div>
-          <p className="mt-4 text-xs text-ink/45">Colors are auto-extracted from your uploaded logo.</p>
+          <div className="mt-5 flex items-center gap-4">
+            {agent.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={agent.logoUrl} alt="Your logo" className="h-14 w-14 rounded-lg object-contain ring-1 ring-ink/10" />
+            ) : (
+              <span className="grid h-14 w-14 place-items-center rounded-lg bg-ink/[0.04] text-xs text-ink/40 ring-1 ring-ink/10">Logo</span>
+            )}
+            <FileUpload
+              kind="logo"
+              agentId={agent.id}
+              storageEnabled={storageEnabled}
+              buttonLabel={agent.logoUrl ? "Replace logo" : "Upload logo"}
+            />
+          </div>
+          <p className="mt-4 text-xs text-ink/45">Colors are auto-extracted from your uploaded logo. PNG, JPG, WebP or SVG.</p>
           <button type="submit" className="btn-primary mt-5 !py-2.5 text-sm">Save brand kit</button>
         </form>
 
         {/* Digital twin */}
         <section className="card p-7">
           <h2 className="font-bold text-ink">Digital twin</h2>
-          <div className="mt-4 flex items-center justify-between rounded-xl bg-ink/[0.03] p-4 ring-1 ring-ink/5">
+          <p className="mt-1 text-sm text-ink/55">
+            Upload a short clip of you talking to the camera (about 15 seconds or more, good light, quiet room). We use it to build the
+            avatar that presents your videos. MP4, MOV or WebM, up to 500 MB.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-ink/[0.03] p-4 ring-1 ring-ink/5">
             <div className="flex items-center gap-3">
               {agent.twinStatus === "ready" ? (
                 <CheckCircle2 className="text-emerald-500" size={22} />
@@ -68,17 +87,20 @@ export default function SettingsPage() {
               <div>
                 <div className="text-sm font-semibold capitalize text-ink">{agent.twinStatus}</div>
                 <div className="text-xs text-ink/45">
-                  {agent.twinStatus === "ready" ? "Used for all avatar videos." : "Record a 15-second clip to create it."}
+                  {agent.twinStatus === "ready"
+                    ? "Used for all avatar videos."
+                    : agent.twinStatus === "training"
+                      ? "We have your clip and are building your avatar."
+                      : "Upload a clip to get started."}
                 </div>
               </div>
             </div>
-            {agent.twinStatus === "ready" ? (
-              <button className="btn-ghost !py-2 text-sm">Retrain</button>
-            ) : (
-              <form action={createTwin}>
-                <button className="btn-primary !py-2 text-sm">Create</button>
-              </form>
-            )}
+            <FileUpload
+              kind="twin-clip"
+              agentId={agent.id}
+              storageEnabled={storageEnabled}
+              buttonLabel={agent.twinStatus === "none" ? "Upload clip" : "Upload a new clip"}
+            />
           </div>
         </section>
 
