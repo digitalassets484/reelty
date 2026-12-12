@@ -1,17 +1,21 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { ScriptProvider, ScriptRequest, ScriptResult } from "./types";
+import { VOICE, templateBrief } from "@/lib/content-templates";
 
 // Real Claude script writer. Used when ANTHROPIC_API_KEY is set.
 // Haiku keeps script generation at pennies, so rewrites stay free for agents.
 const MODEL = "claude-haiku-5-5";
 
-const SYSTEM = `You write short-form social video scripts for a real estate agent.
-Voice: warm, confident, concrete, never cheesy or salesy. The script must be
-speakable in 20-40 seconds. The caption is platform-ready with 1-2 emojis and a
-soft call to action. Always include a brokerage disclosure line.
+const SYSTEM = `You write short-form vertical (9:16) social video scripts for a real estate agent.
+Voice: ${VOICE}
+The agent's own digital twin presents every video, so write in the first person as the agent.
+When a production template is given, follow its beats, order and length exactly.
+Without one, keep it speakable in 20-40 seconds. Never exceed 60 seconds.
+The caption follows: hook restated in text, one line of value, a soft CTA (comment or DM),
+with 1-2 emojis at most. Always include a brokerage disclosure line.
 Return ONLY valid minified JSON (no markdown fences) with keys:
 hook (string), script (string), caption (string), hashtags (string array of 3-5),
-disclosure (string).`;
+disclosure (string), onScreen (string: the bold on-screen headline or stat).`;
 
 export class ClaudeClient implements ScriptProvider {
   private client: Anthropic;
@@ -41,6 +45,7 @@ export class ClaudeClient implements ScriptProvider {
       caption: str(json.caption),
       hashtags: Array.isArray(json.hashtags) ? json.hashtags.map(String) : [],
       disclosure: str(json.disclosure) || fallbackDisclosure,
+      onScreen: str(json.onScreen) || undefined,
     };
   }
 }
@@ -51,9 +56,10 @@ function buildUserPrompt(req: ScriptRequest): string {
     .map(([k, v]) => `- ${k}: ${v}`)
     .join("\n");
 
+  const brief = templateBrief(req.videoType);
   return `Agent: ${req.agentName} (${req.brokerage}), Calgary, Alberta.
 Video type: ${req.videoType}
-Details:
+${brief ? `Production template:\n${brief}\n` : ""}Details:
 ${details || "(none provided)"}
 
 Write the hook, the spoken script, a caption, hashtags, and the disclosure.`;

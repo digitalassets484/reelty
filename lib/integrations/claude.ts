@@ -23,6 +23,46 @@ export class MockClaude implements ScriptProvider {
     }
 
     const byType: Record<string, ScriptResult> = {
+      "breaking-news": {
+        hook: `${i.area || "Calgary"} just ${lc(i.topic) || "made a big move"}, and if you own or are buying here, this changes things.`,
+        script: `${i.area || "Calgary"} just ${lc(i.topic) || "made a big move"}, and if you own or are buying here, this changes things. Here's the deal: ${i.facts || "it's a real shift in how things work."} What most people are missing is this: ${i.take || "it affects what your home is worth."} Agree? Drop a comment. Want my read on your place? DM me.`,
+        caption: `${i.topic || "Big news for homeowners"}. ${i.take || ""} Questions? DM me.`,
+        hashtags: ["#yycrealestate", "#calgary", "#yyc", "#calgaryrealestate"],
+        disclosure,
+        onScreen: (i.topic || "BREAKING").toUpperCase(),
+      },
+      "property-tour": {
+        hook: `Welcome to ${i.address || "this home"}, and wait till you see the ${firstItem(i.rooms) || "kitchen"}.`,
+        script: `Welcome to ${i.address || "this home"}${i.price ? `, listed at ${i.price}` : ""}. ${i.rooms ? `Let's walk it: ${i.rooms}.` : "Let's walk it."} ${i.beds ? i.beds + ", and every room earns its keep." : ""} ${i.area ? `You're ${i.area}.` : ""} Want to see it in person? DM me or tap the link.`,
+        caption: `🏡 JUST LISTED${i.address ? `: ${i.address}` : ""}${i.price ? ` · ${i.price}` : ""}. ${i.rooms || ""} DM me for a private showing.`,
+        hashtags: ["#justlisted", "#yycrealestate", "#calgaryhomes"],
+        disclosure,
+        onScreen: [i.price, i.beds, i.address].filter(Boolean).join(" · ") || "JUST LISTED",
+      },
+      "premium-tour": {
+        hook: `You haven't seen a home like ${i.address || "this one"}.`,
+        script: `[Intro] You haven't seen a home like ${i.address || "this one"}.\n[Montage call-outs] ${(i.highlights || "Skyline views, chef's kitchen, primary retreat").split(/,|\n/).map((s) => s.trim()).filter(Boolean).join(" / ")}\n[Outro] ${i.price ? `Offered at ${i.price}. ` : ""}If this is your next move, DM me for a private showing.`,
+        caption: `✨ ${i.address || "Now showing"}${i.price ? ` · ${i.price}` : ""}. ${i.highlights || ""} Private showings by appointment.`,
+        hashtags: ["#luxuryrealestate", "#yycrealestate", "#justlisted", "#calgaryhomes"],
+        disclosure,
+        onScreen: [i.price, i.address].filter(Boolean).join(" · "),
+      },
+      "talking-head": {
+        hook: i.topic ? `${i.topic}. Let me explain.` : "Here's something nobody tells you.",
+        script: `${i.topic ? `${i.topic}.` : "Quick one."} ${i.angle || "Here's what I've learned after years of doing this."} If that helped, save it, and send me a message if you want to talk it through.`,
+        caption: `${i.topic || ""}. ${i.angle || ""} Save this for later.`,
+        hashtags: ["#yycrealestate", "#calgaryrealtor", "#realestatetips"],
+        disclosure,
+        onScreen: (i.topic || "").toUpperCase(),
+      },
+      "data-reel": {
+        hook: `Here's what the numbers say about ${i.area || "Calgary"} right now.`,
+        script: `[Twin] Here's what the numbers say about ${i.area || "Calgary"} right now.\n[Data over b-roll] ${i.headline || ""}\n${i.numbers || "Sales up, inventory tight, prices steady."}\n[Twin] ${i.take || "Here's the takeaway."} Want your neighbourhood's numbers? DM me.`,
+        caption: `📊 ${i.headline || `${i.area || "Calgary"} by the numbers`}. ${i.take || ""} Want your neighbourhood's numbers? DM me.`,
+        hashtags: ["#yycrealestate", "#calgary", "#calgarymarket", "#yyc"],
+        disclosure,
+        onScreen: (i.headline || "BY THE NUMBERS").toUpperCase(),
+      },
       "new-listing": {
         hook: `Just listed${i.address ? ` at ${i.address}` : ""} — and it won't last.`,
         script: `Just listed${i.address ? ` at ${i.address}` : ""}${i.price ? `, offered at ${i.price}` : ""}. ${i.beds ? i.beds + ". " : ""}${i.highlights || "A home that checks every box."} If you've been waiting for the right one, this is it. DM me and I'll get you in before the weekend.`,
@@ -62,6 +102,15 @@ export class MockClaude implements ScriptProvider {
 
     return byType[req.videoType] ?? byType["new-listing"];
   }
+}
+
+function lc(s?: string) {
+  const t = (s || "").trim();
+  return t ? t.charAt(0).toLowerCase() + t.slice(1) : "";
+}
+
+function firstItem(s?: string) {
+  return (s || "").split(/,|\n/)[0]?.trim().toLowerCase() || "";
 }
 
 function delay(ms: number) {

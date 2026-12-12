@@ -13,6 +13,7 @@ type Template = {
   name: string;
   accent: string; // gradient
   fields: { key: string; label: string; placeholder: string }[];
+  badge?: string;
 };
 
 const TEMPLATES: Template[] = [
@@ -50,26 +51,75 @@ const TEMPLATES: Template[] = [
     accent: "from-indigo-500 to-purple-600",
     fields: [{ key: "quote", label: "Text", placeholder: "Get pre-approved before you shop." }],
   },
+  {
+    id: "marketing",
+    name: "Marketing Piece",
+    badge: "New",
+    accent: "from-slate-800 to-brand",
+    fields: [
+      { key: "tag", label: "Label", placeholder: "Thinking of selling?" },
+      { key: "headline", label: "Headline", placeholder: "Find out what your home is worth today" },
+      { key: "sub", label: "Supporting line", placeholder: "Free, no-pressure home evaluation in 24 hours" },
+      { key: "cta", label: "Call to action", placeholder: "DM me “VALUE”" },
+    ],
+  },
+  {
+    id: "holiday",
+    name: "Holiday",
+    badge: "New",
+    accent: "from-red-700 to-red-900",
+    fields: [
+      { key: "holiday", label: "Holiday", placeholder: "Happy Thanksgiving" },
+      { key: "message", label: "Message", placeholder: "Grateful for every client who trusted me with home this year." },
+    ],
+  },
+  {
+    id: "gallery",
+    name: "Picture Gallery",
+    badge: "New",
+    accent: "from-black to-zinc-800",
+    fields: [],
+  },
 ];
 
-function buildCardUrl(tpl: Template, fields: Record<string, string>, agent: AccountView): string {
+// Every post carries the agent: face, name, brokerage, handle, brand color.
+function agentParams(agent: AccountView): Record<string, string> {
+  return {
+    logo: agent.brand.logoLabel,
+    agent: agent.name,
+    brokerage: agent.brokerage,
+    handle: agent.handle,
+    face: agent.headshotUrl ?? "",
+    primary: agent.brand.primary,
+  };
+}
+
+const MARKETING_STYLES = [
+  { id: "bold", label: "Bold" },
+  { id: "clean", label: "Clean" },
+  { id: "photo", label: "Photo" },
+] as const;
+
+function buildCardUrl(tpl: Template, fields: Record<string, string>, agent: AccountView, style = "bold"): string {
   const v = (k: string) => fields[k] || tpl.fields.find((f) => f.key === k)?.placeholder || "";
   const map: Record<string, { tag: string; l1: string; l2: string; l3: string }> = {
     "just-listed": { tag: "Just Listed", l1: v("address"), l2: v("price"), l3: v("specs") },
     "open-house": { tag: "Open House", l1: v("address"), l2: "", l3: v("date") },
     "just-sold": { tag: "Just Sold", l1: v("address"), l2: "", l3: v("note") },
     quote: { tag: "Tip", l1: v("quote"), l2: "", l3: "" },
+    marketing: { tag: v("tag"), l1: v("headline"), l2: v("sub"), l3: v("cta") },
+    holiday: { tag: "", l1: v("holiday"), l2: "", l3: v("message") },
   };
   const m = map[tpl.id] ?? { tag: tpl.name, l1: "", l2: "", l3: "" };
   const q = new URLSearchParams({
     template: tpl.id,
     tag: m.tag,
-    logo: agent.brand.logoLabel,
-    agent: agent.name,
-    brokerage: agent.brokerage,
+    ...agentParams(agent),
     l1: m.l1,
     l2: m.l2,
     l3: m.l3,
+    photo: fields.photo ?? "",
+    style,
   });
   return `/api/card?${q.toString()}`;
 }
@@ -109,29 +159,38 @@ function TemplatesMode({ agent }: { agent: AccountView }) {
   const [loading, setLoading] = useState(false);
   const [cardUrl, setCardUrl] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [style, setStyle] = useState<string>("bold");
 
   function reset() {
     setFields({});
     setCardUrl(null);
     setSaved(false);
+    setStyle("bold");
   }
 
   async function generate() {
     if (!tpl) return;
     setLoading(true);
     setSaved(false);
-    const url = buildCardUrl(tpl, fields, agent);
-    // Warm the render so the <img> shows instantly.
-    await fetch(url).catch(() => {});
-    setCardUrl(url);
+    const urls =
+      tpl.id === "marketing"
+        ? MARKETING_STYLES.map((m) => buildCardUrl(tpl, fields, agent, m.id))
+        : [buildCardUrl(tpl, fields, agent)];
+    // Warm the renders so the <img>s show instantly.
+    await Promise.all(urls.map((u) => fetch(u).catch(() => {})));
+    setCardUrl(urls[0]);
     setLoading(false);
   }
 
   async function save() {
     if (!tpl || !cardUrl) return;
-    const title = `${tpl.name}${fields.address ? ` — ${fields.address}` : ""}`;
-    const caption = Object.values(fields).filter(Boolean).join(" · ");
-    await savePicture({ title, caption, thumb: tpl.accent, imageUrl: cardUrl });
+    const imageUrl = tpl.id === "marketing" ? buildCardUrl(tpl, fields, agent, style) : cardUrl;
+    const title = `${tpl.name}${fields.address ? ` — ${fields.address}` : fields.headline ? ` — ${fields.headline}` : ""}`;
+    const caption = Object.entries(fields)
+      .filter(([k, v]) => k !== "photo" && v)
+      .map(([, v]) => v)
+      .join(" · ");
+    await savePicture({ title, caption, thumb: tpl.accent, imageUrl, typeLabel: tpl.name });
     setSaved(true);
     router.refresh();
   }
@@ -140,6 +199,7 @@ function TemplatesMode({ agent }: { agent: AccountView }) {
     return (
       <>
         <p className="text-sm text-ink/55">Pick a template. You fill the blanks, we render it on-brand — free.</p>
+        <FaceNotice agent={agent} />
         <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {TEMPLATES.map((t) => (
             <button
@@ -150,14 +210,27 @@ function TemplatesMode({ agent }: { agent: AccountView }) {
               }}
               className="card group overflow-hidden p-0 text-left transition hover:shadow-glow"
             >
-              <div className={`flex aspect-square items-center justify-center bg-gradient-to-br ${t.accent} text-white`}>
+              <div className={`relative flex aspect-square items-center justify-center bg-gradient-to-br ${t.accent} text-white`}>
                 <ImageIcon size={30} />
+                {t.badge && <span className="chip absolute right-3 top-3 bg-white/20 text-[11px] text-white">{t.badge}</span>}
               </div>
               <div className="p-4 font-semibold text-ink">{t.name}</div>
             </button>
           ))}
         </div>
       </>
+    );
+  }
+
+  if (tpl.id === "gallery") {
+    return (
+      <GalleryBuilder
+        agent={agent}
+        onBack={() => {
+          setTpl(null);
+          reset();
+        }}
+      />
     );
   }
 
@@ -191,12 +264,21 @@ function TemplatesMode({ agent }: { agent: AccountView }) {
               />
             </div>
           ))}
-          <div>
-            <label className="label">Listing photo</label>
-            <div className="flex h-24 items-center justify-center rounded-xl border-2 border-dashed border-ink/15 text-sm text-ink/40">
-              Drop a photo (prototype)
+          {tpl.id !== "holiday" && (
+            <div>
+              <label className="label">Photo link (optional)</label>
+              <input
+                className="input"
+                placeholder="https://… (a listing or lifestyle photo)"
+                value={fields.photo ?? ""}
+                onChange={(e) => {
+                  setFields({ ...fields, photo: e.target.value });
+                  setCardUrl(null);
+                  setSaved(false);
+                }}
+              />
             </div>
-          </div>
+          )}
         </div>
         <button onClick={generate} disabled={loading} className="btn-primary mt-6 w-full">
           {loading ? <><Loader2 className="animate-spin" size={18} /> Rendering…</> : <><Wand2 size={18} /> Generate graphic</>}
@@ -206,7 +288,27 @@ function TemplatesMode({ agent }: { agent: AccountView }) {
       {/* preview */}
       <div className="card flex flex-col p-7">
         <h2 className="mb-4 font-bold text-ink">Preview</h2>
-        {cardUrl ? (
+        {cardUrl && tpl.id === "marketing" ? (
+          <div>
+            <p className="mb-3 text-sm text-ink/55">Pick one of 3 designs.</p>
+            <div className="grid grid-cols-3 gap-3">
+              {MARKETING_STYLES.map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => {
+                    setStyle(m.id);
+                    setSaved(false);
+                  }}
+                  className={`overflow-hidden rounded-xl text-left ring-2 transition ${style === m.id ? "ring-brand" : "ring-transparent hover:ring-ink/20"}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={buildCardUrl(tpl, fields, agent, m.id)} alt={m.label} className="aspect-square w-full" />
+                  <div className="px-2 py-1.5 text-xs font-semibold text-ink">{m.label}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : cardUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={cardUrl} alt="Rendered post" className="aspect-square w-full rounded-2xl ring-1 ring-ink/10" />
         ) : (
@@ -227,7 +329,17 @@ function TemplatesMode({ agent }: { agent: AccountView }) {
                 </div>
               ))}
             </div>
-            <div className="text-xs font-medium text-white/80">{agent.name}{agent.brokerage ? ` · ${agent.brokerage}` : ""}</div>
+            <div className="flex items-center gap-2 text-xs font-medium text-white/80">
+              {agent.headshotUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={agent.headshotUrl} alt="" className="h-8 w-8 rounded-full object-cover ring-2 ring-white" />
+              ) : (
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-white/25 text-[11px] font-bold ring-2 ring-white">
+                  {agent.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}
+                </span>
+              )}
+              {agent.name}{agent.brokerage ? ` · ${agent.brokerage}` : ""}
+            </div>
           </div>
         )}
         {cardUrl &&
@@ -335,6 +447,136 @@ function AiMode() {
             </button>
           ))}
       </div>
+    </div>
+  );
+}
+
+function FaceNotice({ agent }: { agent: AccountView }) {
+  if (agent.headshotUrl) return null;
+  return (
+    <div className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">
+      Your face goes on every post. <a href="/dashboard/settings" className="font-semibold underline">Upload a headshot</a> so it
+      replaces your initials.
+    </div>
+  );
+}
+
+// Swipeable listing carousel: cover + photo slides + contact slide (4:5).
+function GalleryBuilder({ agent, onBack }: { agent: AccountView; onBack: () => void }) {
+  const router = useRouter();
+  const [f, setF] = useState<Record<string, string>>({});
+  const [slides, setSlides] = useState<string[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const set = (k: string, v: string) => {
+    setF({ ...f, [k]: v });
+    setSlides(null);
+    setSaved(false);
+  };
+
+  function slideUrl(template: string, extra: Record<string, string>) {
+    return `/api/card?${new URLSearchParams({ template, ...agentParams(agent), ...extra }).toString()}`;
+  }
+
+  async function generate() {
+    setLoading(true);
+    setSaved(false);
+    // Each line: photo URL, optionally followed by " | caption".
+    const photos = (f.photos || "")
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .slice(0, 8)
+      .map((l) => {
+        const [url, ...cap] = l.split("|");
+        return { url: url.trim(), caption: cap.join("|").trim() };
+      });
+    const location = f.location || "";
+    const urls = [
+      slideUrl("gallery-cover", { l1: f.price || "", l2: location, l3: f.headline || "", photo: photos[0]?.url || "" }),
+      ...photos.slice(1).map((ph) => slideUrl("gallery-slide", { l2: location, l3: ph.caption, photo: ph.url })),
+      slideUrl("gallery-contact", { phone: f.phone || "", l3: f.tagline || "" }),
+    ];
+    await Promise.all(urls.map((u) => fetch(u).catch(() => {})));
+    setSlides(urls);
+    setLoading(false);
+  }
+
+  async function save() {
+    if (!slides) return;
+    await savePicture({
+      title: `Picture Gallery${f.location ? ` — ${f.location}` : ""}`,
+      caption: [f.headline, f.price, f.location].filter(Boolean).join(" · "),
+      thumb: "from-black to-zinc-800",
+      imageUrl: slides[0],
+      slideUrls: slides,
+      typeLabel: "Picture Gallery",
+    });
+    setSaved(true);
+    router.refresh();
+  }
+
+  const field = (k: string, label: string, placeholder: string) => (
+    <div>
+      <label className="label">{label}</label>
+      <input className="input" placeholder={placeholder} value={f[k] ?? ""} onChange={(e) => set(k, e.target.value)} />
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="card p-7">
+        <button onClick={onBack} className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink/55 hover:text-ink">
+          <ArrowLeft size={16} /> All templates
+        </button>
+        <h2 className="mt-3 text-lg font-bold text-ink">Picture Gallery</h2>
+        <p className="mt-1 text-sm text-ink/55">
+          A swipeable carousel: cover, up to 7 photo slides, and a contact slide with your face. Write captions for the buyer&apos;s
+          lifestyle, not a feature list.
+        </p>
+        <FaceNotice agent={agent} />
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          {field("price", "Price", "$10.75M")}
+          {field("location", "Location", "Crescent Heights, Calgary")}
+          {field("headline", "Cover headline", "The view you'll never get tired of")}
+          {field("phone", "Phone (contact slide)", "403-555-0123")}
+        </div>
+        <div className="mt-4">
+          <label className="label">Photos (one per line: photo link | caption)</label>
+          <textarea
+            className="input min-h-[140px] font-mono text-xs"
+            placeholder={"https://…/front.jpg\nhttps://…/kitchen.jpg | The kitchen that makes Sunday brunch an event\nhttps://…/view.jpg | Wake up to the best view in the city"}
+            value={f.photos ?? ""}
+            onChange={(e) => set("photos", e.target.value)}
+          />
+          <p className="mt-1 text-xs text-ink/45">The first photo is the cover. Add a community photo or two to sell the neighbourhood.</p>
+        </div>
+        <div className="mt-4">{field("tagline", "Contact slide tagline (optional)", "Calgary new builds, done right")}</div>
+        <button onClick={generate} disabled={loading} className="btn-primary mt-6 w-full">
+          {loading ? <><Loader2 className="animate-spin" size={18} /> Rendering…</> : <><Wand2 size={18} /> Build carousel</>}
+        </button>
+      </div>
+
+      {slides && (
+        <div className="card p-7">
+          <h2 className="mb-4 font-bold text-ink">Preview · {slides.length} slides</h2>
+          <div className="flex snap-x gap-3 overflow-x-auto pb-2">
+            {slides.map((u, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={i} src={u} alt={`Slide ${i + 1}`} className="aspect-[4/5] w-56 shrink-0 snap-start rounded-xl ring-1 ring-ink/10" />
+            ))}
+          </div>
+          {saved ? (
+            <div className="btn mt-4 w-full bg-emerald-600 text-white">
+              <Check size={18} /> Saved to library
+            </div>
+          ) : (
+            <button onClick={save} className="btn-dark mt-4 w-full">
+              <Download size={18} /> Save to library
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

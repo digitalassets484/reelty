@@ -4,6 +4,8 @@ import { Suspense, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Topbar } from "@/components/dashboard/Topbar";
 import { VIDEO_TYPES, type VideoType } from "@/lib/mock-data";
+import { templateFor } from "@/lib/content-templates";
+import { useDashboard } from "@/components/DashboardProvider";
 import {
   Sparkles,
   Clapperboard,
@@ -42,6 +44,7 @@ type ScriptResult = {
   caption: string;
   hashtags: string[];
   disclosure: string;
+  onScreen?: string;
 };
 
 type Step = "type" | "inputs" | "script" | "render" | "done";
@@ -57,7 +60,9 @@ export default function CreatePage() {
 function CreateFlow() {
   const params = useSearchParams();
   const router = useRouter();
-  const preset = VIDEO_TYPES.find((v) => v.id === params.get("type")) ?? null;
+  const { agent } = useDashboard();
+  const allowed = (v: VideoType) => !v.plans || v.plans.includes(agent.plan);
+  const preset = VIDEO_TYPES.find((v) => v.id === params.get("type") && allowed(v)) ?? null;
   const [step, setStep] = useState<Step>(preset ? "inputs" : "type");
   const [vtype, setVtype] = useState<VideoType | null>(preset);
   const [inputs, setInputs] = useState<Record<string, string>>({});
@@ -68,6 +73,7 @@ function CreateFlow() {
   const [pulled, setPulled] = useState(false);
   const [agentPrompt, setAgentPrompt] = useState("");
   const [noCredits, setNoCredits] = useState(false);
+  const [renderError, setRenderError] = useState<string | null>(null);
 
   async function startVideoAgent() {
     if (!agentPrompt.trim()) return;
@@ -126,6 +132,7 @@ function CreateFlow() {
 
   async function renderVideo() {
     setNoCredits(false);
+    setRenderError(null);
     setStep("render");
     setRenderPct(0);
     const timer = setInterval(() => {
@@ -142,7 +149,8 @@ function CreateFlow() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         script: script!.script,
-        durationSec: 45,
+        durationSec: Math.min(templateFor(vtype!.id)?.lengthSec[1] ?? 45, 60),
+        videoType: vtype!.id,
         title,
         typeLabel: vtype!.label,
         caption: script!.caption,
@@ -153,6 +161,12 @@ function CreateFlow() {
     if (res.status === 402) {
       setRenderPct(0);
       setNoCredits(true);
+      setStep("script");
+      return;
+    }
+    if (!res.ok) {
+      setRenderPct(0);
+      setRenderError(res.status === 403 ? "This video type isn't included in your plan." : "Something went wrong filming your video. Please try again.");
       setStep("script");
       return;
     }
@@ -209,17 +223,26 @@ function CreateFlow() {
               {VIDEO_TYPES.map((v) => (
                 <button
                   key={v.id}
+                  disabled={!allowed(v)}
                   onClick={() => {
                     setVtype(v);
                     setInputs({});
                     setPulled(false);
                     setStep("inputs");
                   }}
-                  className="card group p-6 text-left transition hover:shadow-glow"
+                  className="card group relative p-6 text-left transition hover:shadow-glow disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:shadow-none"
                 >
+                  {v.badge && (
+                    <span className={`chip absolute right-4 top-4 text-[11px] ${v.badge === "Pro" ? "bg-ink text-white" : "bg-brand/10 text-brand"}`}>
+                      {v.badge}
+                    </span>
+                  )}
                   <div className="text-3xl">{v.emoji}</div>
                   <div className="mt-3 font-bold text-ink">{v.label}</div>
                   <div className="mt-1 text-sm text-ink/55">{v.blurb}</div>
+                  {!allowed(v) && (
+                    <div className="mt-2 text-xs font-semibold text-ink/60">Available on the {v.plans!.join(" / ")} plan</div>
+                  )}
                 </button>
               ))}
             </div>
@@ -234,6 +257,7 @@ function CreateFlow() {
               <span className="text-2xl">{vtype.emoji}</span>
               <h2 className="text-lg font-bold text-ink">{vtype.label}</h2>
             </div>
+            <TemplateGuide typeId={vtype.id} />
             <div className="mt-5 space-y-4">
               {vtype.inputs.map((f) => {
                 if (f.key === "listingLink") {
@@ -312,6 +336,13 @@ function CreateFlow() {
                 </button>
               </div>
 
+              {script.onScreen !== undefined && (
+                <div className="mt-5">
+                  <label className="label">On-screen text</label>
+                  <input className="input font-bold uppercase" value={script.onScreen}
+                    onChange={(e) => setScript({ ...script, onScreen: e.target.value })} />
+                </div>
+              )}
               <div className="mt-5">
                 <label className="label">Hook</label>
                 <input className="input font-semibold" value={script.hook}
@@ -342,6 +373,9 @@ function CreateFlow() {
                 You&apos;re out of credits.{" "}
                 <a href="/dashboard/settings" className="font-semibold underline">Upgrade your plan</a> to keep creating.
               </div>
+            )}
+            {renderError && (
+              <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-200">{renderError}</div>
             )}
             <div className="flex gap-3">
               <BackBtn onClick={() => setStep("inputs")} label="Edit details" inline />
@@ -390,6 +424,29 @@ function CreateFlow() {
         )}
       </div>
     </>
+  );
+}
+
+// The production template for this type, so the agent knows what they'll get.
+function TemplateGuide({ typeId }: { typeId: string }) {
+  const t = templateFor(typeId);
+  if (!t) return null;
+  return (
+    <details className="mt-4 rounded-xl bg-ink/[0.03] p-4 text-sm ring-1 ring-ink/5">
+      <summary className="cursor-pointer font-semibold text-ink/70">
+        How this video is built · {t.lengthSec[0]}–{t.lengthSec[1]}s
+      </summary>
+      <ol className="mt-3 space-y-2">
+        {t.beats.map((b) => (
+          <li key={b.label} className="text-ink/60">
+            <span className="font-semibold text-ink/80">{b.label}</span>{" "}
+            <span className="text-xs text-ink/40">({b.secs}s)</span> {b.pattern}
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-xs text-ink/50"><span className="font-semibold">You on screen:</span> {t.presenter}</p>
+      <p className="mt-1 text-xs text-ink/50"><span className="font-semibold">On-screen text:</span> {t.onScreen}</p>
+    </details>
   );
 }
 

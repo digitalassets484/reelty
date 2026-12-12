@@ -19,6 +19,7 @@ export interface ScriptResult {
   caption: string;
   hashtags: string[];
   disclosure: string; // brokerage compliance line, baked in
+  onScreen?: string; // on-screen headline / stat / ribbon text
 }
 
 export interface RenderRequest {

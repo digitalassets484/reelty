@@ -97,6 +97,7 @@ export default async function ClientDetail({ params }: { params: { id: string } 
               <Row label="Digital twin" value={c.twinStatus} />
               <FileRow label="Training clip" url={c.twinClipUrl} />
               <FileRow label="Logo" url={c.logoUrl} />
+              <FileRow label="Headshot" url={c.headshotUrl} />
               <Row label="Approve before posting" value={c.approveBeforePosting ? "On" : "Off"} />
               <Row label="Joined" value={new Date(c.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })} />
             </dl>
