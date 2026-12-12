@@ -23,6 +23,7 @@ model Agent {
   twinStatus           String          @default("none") // none | training | ready
   twinClipUrl          String? // uploaded training clip (Vercel Blob), used to create the HeyGen twin
   logoUrl              String? // uploaded logo (Vercel Blob)
+  headshotUrl          String? // uploaded headshot: the agent's face on every picture post
   brandPrimary         String          @default("#2F6BFF")
   brandSecondary       String          @default("#1B5FAD")
   logoLabel            String          @default("PE")
@@ -53,6 +54,7 @@ model ContentItem {
   platforms    String // comma-separated
   thumb        String
   imageUrl     String? // rendered card or AI image (picture posts)
+  slideUrls    String? // carousel slides, newline-separated (picture gallery)
   scheduledFor DateTime?
   createdAt    DateTime  @default(now())
 }

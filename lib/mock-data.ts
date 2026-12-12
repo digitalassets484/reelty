@@ -10,6 +10,10 @@ export type VideoType = {
   blurb: string;
   card: { title: string; tagline: string; gradient: string }; // HeyGen-style gallery card
   inputs: { key: string; label: string; placeholder: string; type?: "text" | "textarea" }[];
+  /** Plans that can use this type. Omitted = every plan. */
+  plans?: string[];
+  /** Short tag shown on the card, e.g. "New" or "Pro". */
+  badge?: string;
 };
 
 export const VIDEO_TYPES: VideoType[] = [
@@ -110,6 +114,78 @@ export const VIDEO_TYPES: VideoType[] = [
     inputs: [
       { key: "topic", label: "Topic", placeholder: "First-time buyer mistakes" },
       { key: "angle", label: "Your angle", placeholder: "The one inspection line people skip", type: "textarea" },
+    ],
+  },
+  {
+    id: "breaking-news",
+    label: "Breaking News",
+    emoji: "🚨",
+    blurb: "React to something the whole city is talking about.",
+    badge: "New",
+    card: { title: "Breaking News", tagline: "Your take on what's trending", gradient: "from-red-600 to-rose-700" },
+    inputs: [
+      { key: "topic", label: "What's happening", placeholder: "City approves blanket rezoning" },
+      { key: "area", label: "City / area", placeholder: "Calgary" },
+      { key: "facts", label: "The facts", placeholder: "More lots can add townhomes and duplexes without a rezoning fight.", type: "textarea" },
+      { key: "take", label: "Your take", placeholder: "If your lot qualifies, it can quietly add value.", type: "textarea" },
+    ],
+  },
+  {
+    id: "property-tour",
+    label: "Property Tour",
+    emoji: "🏠",
+    blurb: "Your avatar presents the home over your walkthrough footage.",
+    badge: "New",
+    card: { title: "Property Tour", tagline: "You, presenting the home", gradient: "from-sky-600 to-blue-700" },
+    inputs: [
+      { key: "listingLink", label: "Listing link", placeholder: "Paste a Zillow, Realtor.ca or MLS link — we'll pull the details" },
+      { key: "address", label: "Address", placeholder: "214 Altadore Rd SW, Calgary" },
+      { key: "price", label: "Price", placeholder: "$879,000" },
+      { key: "beds", label: "Beds / Baths", placeholder: "4 bed · 3.5 bath" },
+      { key: "rooms", label: "Rooms in your footage", placeholder: "Kitchen, great room, primary suite, backyard", type: "textarea" },
+      { key: "area", label: "Area / lifestyle", placeholder: "Steps to the river pathway, 10 min to downtown" },
+    ],
+  },
+  {
+    id: "premium-tour",
+    label: "Premium Tour",
+    emoji: "🎬",
+    blurb: "Cinematic fast-cut tour with zooms, plus your avatar intro and outro.",
+    badge: "Pro",
+    plans: ["Pro"],
+    card: { title: "Premium Tour", tagline: "The showpiece", gradient: "from-zinc-800 to-black" },
+    inputs: [
+      { key: "listingLink", label: "Listing link", placeholder: "Paste a Zillow, Realtor.ca or MLS link — we'll pull the details" },
+      { key: "address", label: "Address", placeholder: "732 Crescent Rd NW, Calgary" },
+      { key: "price", label: "Price", placeholder: "$10,750,000" },
+      { key: "highlights", label: "Hero features", placeholder: "Skyline views, wine room, floating staircase", type: "textarea" },
+      { key: "style", label: "Style notes (optional)", placeholder: "Moody, slow push-ins, ends on the view" },
+    ],
+  },
+  {
+    id: "talking-head",
+    label: "Talking Head",
+    emoji: "🗣️",
+    blurb: "Your avatar on any topic: a tip, a shoutout, a personal take.",
+    badge: "New",
+    card: { title: "Talking Head", tagline: "You, on any topic", gradient: "from-teal-600 to-emerald-700" },
+    inputs: [
+      { key: "topic", label: "Topic", placeholder: "Why I love working with first-time buyers" },
+      { key: "angle", label: "What you want to say", placeholder: "The one thing I tell every first-time buyer…", type: "textarea" },
+    ],
+  },
+  {
+    id: "data-reel",
+    label: "Data Reel",
+    emoji: "📊",
+    blurb: "City numbers animate over drone footage, with your avatar opening and closing.",
+    badge: "New",
+    card: { title: "Data Reel", tagline: "When the news is a number", gradient: "from-blue-700 to-indigo-900" },
+    inputs: [
+      { key: "area", label: "City / area", placeholder: "Calgary" },
+      { key: "headline", label: "Headline", placeholder: "Calgary home sales by price range, November" },
+      { key: "numbers", label: "The numbers (one per line)", placeholder: "Under $500k: 612 sales (+9%)\n$500k–$1M: 1,140 sales (+4%)\nOver $1M: 188 sales (−2%)", type: "textarea" },
+      { key: "take", label: "Your one-line read", placeholder: "The middle of the market is where the action is." },
     ],
   },
 ];

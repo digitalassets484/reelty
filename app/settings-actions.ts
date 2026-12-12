@@ -56,7 +56,12 @@ export async function saveUpload(kind: UploadKind, url: string | null): Promise<
     return { ok: false, error: "Upload missing." };
   }
 
-  const data = kind === "twin-clip" ? { twinClipUrl: url, twinStatus: "training" } : { logoUrl: url };
+  const data =
+    kind === "twin-clip"
+      ? { twinClipUrl: url, twinStatus: "training" }
+      : kind === "headshot"
+        ? { headshotUrl: url }
+        : { logoUrl: url };
   await prisma.agent.update({ where: { id: agentId }, data });
   revalidatePath("/dashboard", "layout");
   revalidatePath(`/admin/clients/${agentId}`);

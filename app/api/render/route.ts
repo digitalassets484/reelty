@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionAgentId } from "@/lib/auth";
 import { videoProvider } from "@/lib/integrations";
+import { VIDEO_TYPES } from "@/lib/mock-data";
 
 export const runtime = "nodejs";
 
@@ -16,6 +17,7 @@ export async function POST(req: Request) {
     typeLabel = "Video",
     caption = "",
     thumb = "from-brand to-brand-dark",
+    videoType = "",
   } = body;
 
   const agentId = await getSessionAgentId();
@@ -23,6 +25,12 @@ export async function POST(req: Request) {
 
   const agent = await prisma.agent.findUnique({ where: { id: agentId } });
   if (!agent) return NextResponse.json({ error: "no agent" }, { status: 404 });
+
+  // Plan-gated types (e.g. Premium Tour is Pro-only).
+  const vt = VIDEO_TYPES.find((v) => v.id === videoType);
+  if (vt?.plans && !vt.plans.includes(agent.plan)) {
+    return NextResponse.json({ error: "plan", requires: vt.plans }, { status: 403 });
+  }
 
   const cost = durationSec > 60 ? 2 : 1;
   if (agent.creditsUsed + cost > agent.creditsTotal) {

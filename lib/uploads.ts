@@ -2,7 +2,7 @@
 // Shared by the upload token route and the server action that records the result,
 // so the browser can't save a file kind, type or location we didn't allow.
 
-export type UploadKind = "twin-clip" | "logo";
+export type UploadKind = "twin-clip" | "logo" | "headshot";
 
 export const UPLOAD_RULES: Record<UploadKind, { contentTypes: string[]; maxBytes: number; label: string }> = {
   "twin-clip": {
@@ -15,10 +15,15 @@ export const UPLOAD_RULES: Record<UploadKind, { contentTypes: string[]; maxBytes
     maxBytes: 5 * 1024 * 1024,
     label: "logo",
   },
+  headshot: {
+    contentTypes: ["image/png", "image/jpeg", "image/webp"],
+    maxBytes: 10 * 1024 * 1024,
+    label: "headshot",
+  },
 };
 
 export function isUploadKind(v: unknown): v is UploadKind {
-  return v === "twin-clip" || v === "logo";
+  return v === "twin-clip" || v === "logo" || v === "headshot";
 }
 
 /** Every agent's files live under their own folder in the blob store. */

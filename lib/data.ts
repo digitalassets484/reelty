@@ -15,6 +15,9 @@ export type AccountView = {
   twinStatus: "ready" | "training" | "none";
   twinClipUrl: string | null;
   logoUrl: string | null;
+  headshotUrl: string | null;
+  /** Instagram (or first) social handle, shown on picture posts. */
+  handle: string;
   brand: { primary: string; secondary: string; logoLabel: string };
 };
 
@@ -54,6 +57,11 @@ export async function getDashboardData(agentId: string): Promise<DashboardData |
       twinStatus: agent.twinStatus as AccountView["twinStatus"],
       twinClipUrl: agent.twinClipUrl,
       logoUrl: agent.logoUrl,
+      headshotUrl: agent.headshotUrl,
+      handle:
+        agent.socials.find((s) => s.platform === "instagram")?.handle ||
+        agent.socials.find((s) => s.handle.startsWith("@"))?.handle ||
+        "",
       brand: { primary: agent.brandPrimary, secondary: agent.brandSecondary, logoLabel: agent.logoLabel },
     },
     content: agent.content.map((c) => ({

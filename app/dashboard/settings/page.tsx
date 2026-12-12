@@ -67,6 +67,21 @@ export default function SettingsPage() {
             />
           </div>
           <p className="mt-4 text-xs text-ink/45">Colors are auto-extracted from your uploaded logo. PNG, JPG, WebP or SVG.</p>
+          <div className="mt-5 flex items-center gap-4">
+            {agent.headshotUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={agent.headshotUrl} alt="Your headshot" className="h-14 w-14 rounded-full object-cover ring-1 ring-ink/10" />
+            ) : (
+              <span className="grid h-14 w-14 place-items-center rounded-full bg-ink/[0.04] text-xs text-ink/40 ring-1 ring-ink/10">Photo</span>
+            )}
+            <FileUpload
+              kind="headshot"
+              agentId={agent.id}
+              storageEnabled={storageEnabled}
+              buttonLabel={agent.headshotUrl ? "Replace headshot" : "Upload headshot"}
+            />
+          </div>
+          <p className="mt-2 text-xs text-ink/45">Your face goes on every picture post. A clear, well-lit photo works best.</p>
           <button type="submit" className="btn-primary mt-5 !py-2.5 text-sm">Save brand kit</button>
         </form>
 

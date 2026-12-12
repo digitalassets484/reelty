@@ -23,6 +23,7 @@ const DDL = [
     "twinStatus" TEXT NOT NULL DEFAULT 'none',
     "twinClipUrl" TEXT,
     "logoUrl" TEXT,
+    "headshotUrl" TEXT,
     "brandPrimary" TEXT NOT NULL DEFAULT '#2F6BFF',
     "brandSecondary" TEXT NOT NULL DEFAULT '#1B5FAD',
     "logoLabel" TEXT NOT NULL DEFAULT 'PE',
@@ -46,6 +47,7 @@ const DDL = [
     "platforms" TEXT NOT NULL,
     "thumb" TEXT NOT NULL,
     "imageUrl" TEXT,
+    "slideUrls" TEXT,
     "scheduledFor" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`,
@@ -62,6 +64,8 @@ const DDL = [
   // Columns added after the first deploy: safe to re-run on an existing database.
   `ALTER TABLE "Agent" ADD COLUMN IF NOT EXISTS "twinClipUrl" TEXT`,
   `ALTER TABLE "Agent" ADD COLUMN IF NOT EXISTS "logoUrl" TEXT`,
+  `ALTER TABLE "Agent" ADD COLUMN IF NOT EXISTS "headshotUrl" TEXT`,
+  `ALTER TABLE "ContentItem" ADD COLUMN IF NOT EXISTS "slideUrls" TEXT`,
 ];
 
 // One-time: create tables (if needed) + seed. Guarded by CRON_SECRET.
