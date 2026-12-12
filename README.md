@@ -38,3 +38,14 @@ HeyGen digital-twin Enterprise flag.
 ## Stack
 Next.js 14 (App Router) · TypeScript · Tailwind CSS · lucide-react.
 ```
+
+## File uploads (avatar training clip, logo)
+Agents upload their training clip and logo in **Settings**. Files go straight from the
+browser to **Vercel Blob** (`/api/upload` only issues a short-lived token), so large
+videos skip Vercel's request-size limit. The file URL is saved on the agent
+(`twinClipUrl`, `logoUrl`) and shown on the admin client page.
+
+- Turn it on: Vercel project → **Storage → Create → Blob** → connect to the project.
+  That adds `BLOB_READ_WRITE_TOKEN` automatically. For local dev, copy it into `.env`.
+- Without the token, uploads run in **demo mode**: the file is checked but not stored.
+- Existing databases: re-run `/api/setup?secret=…` (adds the two new columns) or `npm run db:push`.

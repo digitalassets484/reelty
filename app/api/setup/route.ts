@@ -21,6 +21,8 @@ const DDL = [
     "creditsUsed" INTEGER NOT NULL DEFAULT 0,
     "approveBeforePosting" BOOLEAN NOT NULL DEFAULT true,
     "twinStatus" TEXT NOT NULL DEFAULT 'none',
+    "twinClipUrl" TEXT,
+    "logoUrl" TEXT,
     "brandPrimary" TEXT NOT NULL DEFAULT '#2F6BFF',
     "brandSecondary" TEXT NOT NULL DEFAULT '#1B5FAD',
     "logoLabel" TEXT NOT NULL DEFAULT 'PE',
@@ -57,6 +59,9 @@ const DDL = [
     "status" TEXT NOT NULL DEFAULT 'pending',
     "weekOf" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`,
+  // Columns added after the first deploy: safe to re-run on an existing database.
+  `ALTER TABLE "Agent" ADD COLUMN IF NOT EXISTS "twinClipUrl" TEXT`,
+  `ALTER TABLE "Agent" ADD COLUMN IF NOT EXISTS "logoUrl" TEXT`,
 ];
 
 // One-time: create tables (if needed) + seed. Guarded by CRON_SECRET.

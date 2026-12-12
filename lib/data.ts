@@ -2,6 +2,7 @@ import { prisma } from "./db";
 import type { ContentItem, SocialAccount, WeeklyScript } from "./mock-data";
 
 export type AccountView = {
+  id: string;
   name: string;
   email: string;
   isOwner: boolean;
@@ -12,10 +13,14 @@ export type AccountView = {
   creditsUsed: number;
   approveBeforePosting: boolean;
   twinStatus: "ready" | "training" | "none";
+  twinClipUrl: string | null;
+  logoUrl: string | null;
   brand: { primary: string; secondary: string; logoLabel: string };
 };
 
 export type DashboardData = {
+  /** True when Vercel Blob is configured; otherwise uploads run in demo mode and nothing is stored. */
+  storageEnabled: boolean;
   agent: AccountView;
   content: ContentItem[];
   socials: SocialAccount[];
@@ -34,7 +39,9 @@ export async function getDashboardData(agentId: string): Promise<DashboardData |
   if (!agent) return null;
 
   return {
+    storageEnabled: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
     agent: {
+      id: agent.id,
       name: agent.name,
       email: agent.email,
       isOwner: agent.isOwner,
@@ -45,6 +52,8 @@ export async function getDashboardData(agentId: string): Promise<DashboardData |
       creditsUsed: agent.creditsUsed,
       approveBeforePosting: agent.approveBeforePosting,
       twinStatus: agent.twinStatus as AccountView["twinStatus"],
+      twinClipUrl: agent.twinClipUrl,
+      logoUrl: agent.logoUrl,
       brand: { primary: agent.brandPrimary, secondary: agent.brandSecondary, logoLabel: agent.logoLabel },
     },
     content: agent.content.map((c) => ({

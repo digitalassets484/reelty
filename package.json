@@ -17,6 +17,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.27.3",
     "@prisma/client": "^5.17.0",
+    "@vercel/blob": "^2.9.0",
     "bcryptjs": "^2.4.3",
     "jose": "^5.9.6",
     "lucide-react": "0.408.0",

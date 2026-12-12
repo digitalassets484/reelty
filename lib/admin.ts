@@ -95,6 +95,8 @@ export async function getClientDetail(id: string) {
   return {
     ...toRow(a as unknown as AgentWithCount),
     approveBeforePosting: a.approveBeforePosting,
+    twinClipUrl: a.twinClipUrl,
+    logoUrl: a.logoUrl,
     socials: a.socials.map((s) => ({ platform: s.platform, handle: s.handle, connected: s.connected })),
     content: a.content.map((c) => ({
       id: c.id,
