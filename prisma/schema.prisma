@@ -27,10 +27,93 @@ model Agent {
   brandPrimary         String          @default("#2F6BFF")
   brandSecondary       String          @default("#1B5FAD")
   logoLabel            String          @default("PE")
+  // Virtual-assistant settings. Deadlines (Sunday 9pm production lock) run in
+  // the agent's own time zone; city/country drive local updates and holidays.
+  city                 String          @default("Calgary")
+  country              String          @default("CA") // CA | US
+  timezone             String          @default("America/Edmonton")
+  creditsRollover      Int             @default(0) // unused weekly credits carried forward
+  creditsBorrowed      Int             @default(0) // drawn from next week's credits (agent-approved)
+  aiRepliesOptIn       Boolean         @default(false) // Pro only: AI answers DMs/comments
   createdAt            DateTime        @default(now())
   socials              SocialAccount[]
   content              ContentItem[]
   weeklyScripts        WeeklyScript[]
+  planItems            PlanItem[]
+  requests             AssistantRequest[]
+  leads                Lead[]
+  activity             Activity[]
+}
+
+// One piece of content in an agent's weekly plan. Scripts are released Thu/Fri,
+// the agent reviews until Sunday 9pm (their time zone), then production starts.
+model PlanItem {
+  id          String   @id @default(cuid())
+  agent       Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agentId     String
+  weekOf      DateTime // production lock (Sunday 9pm local) this item belongs to
+  slot        String   @default("mandatory") // mandatory | extra
+  contentType String // key in lib/plans.ts CONTENT_TYPES
+  title       String
+  hook        String   @default("")
+  script      String   @default("")
+  caption     String   @default("")
+  onScreen    String   @default("")
+  source      String   @default("") // where the facts come from (local board, news)
+  credits     Int
+  borrowed    Int      @default(0) // credits of this item drawn from next week
+  status      String   @default("review") // review | changes | approved | needs_input | in_production | ready | posted
+  needs       String? // what we still need from the agent, e.g. "listing + footage"
+  options     String? // JSON [{label, note}] for design picks (Selling Social)
+  choice      Int?
+  note        String? // agent's change request
+  autoPicked  Boolean  @default(false) // true when we chose because the deadline passed
+  contentId   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([agentId, weekOf])
+}
+
+// Something the agent asked their assistant for, in plain words.
+model AssistantRequest {
+  id          String   @id @default(cuid())
+  agent       Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agentId     String
+  prompt      String
+  kind        String // video | picture | footage-edit | cma | question
+  contentType String?
+  title       String
+  reply       String
+  credits     Int      @default(0)
+  status      String   @default("proposed") // proposed | added | done
+  planItemId  String?
+  createdAt   DateTime @default(now())
+}
+
+// A lead captured from a keyword comment or DM (GHL webhook).
+model Lead {
+  id        String   @id @default(cuid())
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agentId   String
+  name      String
+  handle    String   @default("")
+  platform  String   @default("instagram")
+  source    String   @default("comment") // comment | dm
+  keyword   String?
+  message   String
+  status    String   @default("new") // new | auto_replied | ai_replied | contacted | closed
+  createdAt DateTime @default(now())
+}
+
+// "Done for you" feed: what the assistant did, in plain words.
+model Activity {
+  id        String   @id @default(cuid())
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agentId   String
+  kind      String   @default("info") // script | production | post | lead | credit | info
+  text      String
+  createdAt DateTime @default(now())
 }
 
 model SocialAccount {
@@ -54,6 +137,7 @@ model ContentItem {
   platforms    String // comma-separated
   thumb        String
   imageUrl     String? // rendered card or AI image (picture posts)
+  style        String? // content type key from lib/plans.ts, used by the performance loop
   slideUrls    String? // carousel slides, newline-separated (picture gallery)
   scheduledFor DateTime?
   createdAt    DateTime  @default(now())

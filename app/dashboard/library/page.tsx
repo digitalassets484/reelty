@@ -5,12 +5,13 @@ import { Topbar } from "@/components/dashboard/Topbar";
 import { useDashboard } from "@/components/DashboardProvider";
 import { scheduleContent } from "@/app/content-actions";
 import { platformLabel, type ContentItem } from "@/lib/mock-data";
+import { sampleImage } from "@/lib/sample-images";
 import { Video, ImageIcon, CheckCircle2, CalendarClock, X } from "lucide-react";
 
 const statusStyles: Record<string, string> = {
-  draft: "bg-ink/10 text-ink/60",
+  draft: "bg-white text-ink/70",
   rendering: "bg-amber-100 text-amber-700",
-  ready: "bg-brand/10 text-brand",
+  ready: "bg-brand text-white",
   scheduled: "bg-indigo-100 text-indigo-700",
   posted: "bg-emerald-100 text-emerald-700",
 };
@@ -52,9 +53,13 @@ export default function LibraryPage() {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={item.imageUrl} alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <div className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${item.thumb} text-white`}>
-                    {item.kind === "video" ? <Video size={28} /> : <ImageIcon size={28} />}
-                  </div>
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={sampleImage(`${item.typeLabel} ${item.title}`, item.kind)} alt="" loading="lazy" className={`h-full w-full object-cover ${item.kind === "picture" ? "object-center" : "object-top"}`} />
+                    <span className="chip absolute bottom-3 left-3 bg-black/55 !px-2 !py-0.5 text-[10px] text-white">
+                      {item.kind === "video" ? <Video size={11} /> : <ImageIcon size={11} />} Sample image
+                    </span>
+                  </>
                 )}
                 <span className={`chip absolute right-3 top-3 ${statusStyles[item.status]}`}>{item.status}</span>
               </div>
@@ -92,8 +97,9 @@ function DetailDrawer({ item, onClose }: { item: ContentItem; onClose: () => voi
           // eslint-disable-next-line @next/next/no-img-element
           <img src={item.imageUrl} alt="" className="mt-4 aspect-video w-full rounded-2xl object-cover" />
         ) : (
-          <div className={`mt-4 flex aspect-video items-center justify-center rounded-2xl bg-gradient-to-br ${item.thumb} text-white`}>
-            {item.kind === "video" ? <Video size={32} /> : <ImageIcon size={32} />}
+          <div className="relative mt-4 flex aspect-video items-center justify-center overflow-hidden rounded-2xl bg-ink/5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={item.imageUrl || sampleImage(`${item.typeLabel} ${item.title}`, item.kind)} alt="" className="h-full w-full object-cover object-top" />
           </div>
         )}
 

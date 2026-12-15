@@ -49,34 +49,15 @@ export async function logoutAction() {
   redirect("/login");
 }
 
-// Give brand-new accounts a live-looking dashboard: this week's scripts + a sample draft.
+// Give brand-new accounts a welcome note and a sample draft. Their first weekly
+// plan is written on first dashboard load (lib/assistant.ts ensureWeekPlan).
 async function createStarterData(agentId: string) {
-  await prisma.weeklyScript.createMany({
-    data: [
-      {
-        agentId,
-        tag: "Market Update",
-        title: "Calgary prices ticked up again this month",
-        hook: "Calgary's market just shifted — here's what it means for you.",
-        caption:
-          "📈 Calgary's median price is up again month over month. Here's what buyers should do about it. DM me for your neighbourhood's numbers.",
-      },
-      {
-        agentId,
-        tag: "Buyer Tip",
-        title: "The pre-approval mistake costing buyers thousands",
-        hook: "This one pre-approval slip quietly costs buyers thousands.",
-        caption:
-          "💡 Getting pre-approved isn't the same as getting pre-approved right. Save this before you shop. Questions? DM me.",
-      },
-      {
-        agentId,
-        tag: "Neighbourhood",
-        title: "Why buyers keep choosing this community",
-        hook: "Everyone's asking about this neighbourhood right now.",
-        caption: "📍 Great walkability, strong community, homes with character. Want in? Message me.",
-      },
-    ],
+  await prisma.activity.create({
+    data: {
+      agentId,
+      kind: "info",
+      text: "Welcome to Reelty. I wrote your first weekly plan. Review it in This week, and set your city and time zone in Settings.",
+    },
   });
 
   await prisma.contentItem.create({
