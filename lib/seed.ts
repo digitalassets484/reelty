@@ -4,6 +4,10 @@ import { prisma } from "./db";
 // Shared seed used by the one-time /api/setup route (and mirrors prisma/seed.mjs).
 export async function seedDatabase() {
   await prisma.weeklyScript.deleteMany();
+  await prisma.planItem.deleteMany();
+  await prisma.lead.deleteMany();
+  await prisma.activity.deleteMany();
+  await prisma.assistantRequest.deleteMany();
   await prisma.contentItem.deleteMany();
   await prisma.socialAccount.deleteMany();
   await prisma.agent.deleteMany();
@@ -43,6 +47,21 @@ export async function seedDatabase() {
       { agentId: agent.id, kind: "picture", title: "Open House Sunday — 88 Riverstone", typeLabel: "Picture Post", status: "scheduled", caption: "Open house this Sunday 1–3 PM. 📍", platforms: "instagram,facebook", thumb: "from-emerald-500 to-teal-600", scheduledFor: new Date("2026-11-09T15:00:00Z") },
       { agentId: agent.id, kind: "video", title: "Calgary Market Update — November", typeLabel: "Market Update", status: "posted", caption: "Calgary median price is up 4% month over month. 📈", platforms: "instagram,youtube,linkedin", thumb: "from-indigo-500 to-purple-600", scheduledFor: new Date("2026-11-04T13:00:00Z") },
       { agentId: agent.id, kind: "video", title: "Just Sold — Over Asking in 6 Days", typeLabel: "Just Sold", status: "draft", caption: "SOLD — over asking, multiple offers, 6 days on market.", platforms: "instagram,facebook", thumb: "from-amber-500 to-orange-600" },
+    ],
+  });
+
+  // Demo leads + assistant activity for the VA dashboard.
+  await prisma.lead.createMany({
+    data: [
+      { agentId: agent.id, name: "Jordan M.", handle: "@jordan.yyc", platform: "instagram", source: "comment", keyword: "VALUE", message: "VALUE", status: "auto_replied" },
+      { agentId: agent.id, name: "Priya S.", handle: "@priyas", platform: "instagram", source: "dm", keyword: "GUIDE", message: "Hi! Saw your new build video. Can you send the guide? We're looking in Seton.", status: "new" },
+      { agentId: agent.id, name: "Mike Tran", handle: "Mike Tran", platform: "facebook", source: "comment", keyword: "VALUE", message: "VALUE what's my place worth in Mahogany?", status: "contacted" },
+    ],
+  });
+  await prisma.activity.createMany({
+    data: [
+      { agentId: agent.id, kind: "post", text: "Posted your Calgary market update to Instagram, YouTube and LinkedIn." },
+      { agentId: agent.id, kind: "lead", text: "Jordan M. commented VALUE. I replied and sent the DM." },
     ],
   });
 

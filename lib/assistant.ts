@@ -1,0 +1,353 @@
+// The agent's virtual assistant: plans the week, keeps the credit math,
+// turns plain-language asks into work, and lists what it needs from the agent.
+// Server only.
+import type { Agent, PlanItem } from "@prisma/client";
+import { prisma } from "./db";
+import { scriptProvider } from "./integrations";
+import { MockClaude } from "./integrations/claude";
+import { assistantText } from "./integrations/assistant";
+import { CONTENT_TYPES, creditsFor, planDef, canOrder, type ContentTypeKey } from "./plans";
+import { nextLock, safeZone, zonedParts } from "./zone";
+
+// ── Credits ────────────────────────────────────────────────────────────────
+
+export type CreditSummary = {
+  weekly: number; // plan allowance
+  rollover: number; // carried in from earlier weeks
+  borrowedIn: number; // drawn early last week, comes off this week
+  allowance: number; // weekly + rollover - borrowedIn
+  committed: number; // planned this week (paid from this week)
+  available: number; // allowance - committed
+  borrowedOut: number; // this week's items drawn from next week
+};
+
+export function creditSummary(agent: Agent, items: Pick<PlanItem, "credits" | "borrowed">[]): CreditSummary {
+  const weekly = planDef(agent.plan).weeklyCredits;
+  const allowance = weekly + agent.creditsRollover - agent.creditsBorrowed;
+  const committed = items.reduce((n, i) => n + i.credits - i.borrowed, 0);
+  const borrowedOut = items.reduce((n, i) => n + i.borrowed, 0);
+  return {
+    weekly,
+    rollover: agent.creditsRollover,
+    borrowedIn: agent.creditsBorrowed,
+    allowance,
+    committed,
+    available: allowance - committed,
+    borrowedOut,
+  };
+}
+
+// ── Weekly plan ────────────────────────────────────────────────────────────
+
+// Each topic: a short title, a spoken opening line and the angle (used by Claude
+// as the brief, and read as-is by the mock writer). {city} / {niche} are filled in.
+const LOCAL_TOPICS = [
+  { title: "{city} market numbers this month", topic: "The new {city} market numbers just came out", angle: "Here's what they actually mean if you're buying or selling right now." },
+  { title: "A new community opening in {city}", topic: "There's a new community opening up in {city}", angle: "Here's who it's for and what it really costs to get in." },
+  { title: "The new spot everyone in {city} is talking about", topic: "Everyone in {city} is talking about this new spot", angle: "And it quietly makes the whole area a better place to live." },
+  { title: "{city} jobs news and your home's value", topic: "{city} just got some big jobs news", angle: "Here's how news like this shows up in home prices." },
+  { title: "What's happening in {city} this week", topic: "Here's what's happening around {city} this week", angle: "Plus the real estate angle most people miss." },
+];
+
+const NICHE_TOPICS = [
+  { topic: "The question buyers ask me most about {niche}", angle: "Here's my honest answer, with a real example from {city}." },
+  { topic: "The {niche} mistake that costs people the most money", angle: "Here's how to avoid it, step by step." },
+  { topic: "Why {niche} is worth a serious look right now", angle: "Three reasons, all specific to {city}." },
+  { topic: "What most people get wrong about {niche}", angle: "And what to do instead." },
+];
+
+/** Week number since epoch, used to rotate topics week to week. */
+function weekIndex(lock: Date): number {
+  return Math.floor(lock.getTime() / (7 * 24 * 3600 * 1000));
+}
+
+function holidaySoon(lock: Date, country: string): string | null {
+  const y = lock.getUTCFullYear();
+  const list: [string, Date][] = [
+    ["New Year", new Date(Date.UTC(y + (lock.getUTCMonth() === 11 ? 1 : 0), 0, 1))],
+    ["Valentine's Day", new Date(Date.UTC(y, 1, 14))],
+    ["St. Patrick's Day", new Date(Date.UTC(y, 2, 17))],
+    [country === "US" ? "Independence Day" : "Canada Day", new Date(Date.UTC(y, 6, country === "US" ? 4 : 1))],
+    ["Halloween", new Date(Date.UTC(y, 9, 31))],
+    ["Christmas", new Date(Date.UTC(y, 11, 25))],
+  ];
+  // The plan posts in the week after the lock; flag holidays up to 8 days out.
+  for (const [name, d] of list) {
+    const diff = (d.getTime() - lock.getTime()) / 86400000;
+    if (diff >= 0 && diff <= 8) return name;
+  }
+  return null;
+}
+
+function designOptions(lock: Date, agent: Agent) {
+  const holiday = holidaySoon(lock, agent.country);
+  const opts = [
+    { label: "Seller tip carousel", note: "3 slides, your headshot + logo on the last slide" },
+    { label: "Local market snapshot", note: `${agent.city} numbers in your brand colours` },
+    { label: "Buyer myth vs. fact", note: "Bold quote card with your contact details" },
+  ];
+  if (holiday) opts[2] = { label: `${holiday} greeting`, note: "Holiday design with your details and logo" };
+  return opts;
+}
+
+async function writeScript(agent: Agent, videoType: string, inputs: Record<string, string>) {
+  const req = { videoType, brokerage: agent.brokerage || "your brokerage", agentName: agent.name, inputs };
+  try {
+    return await scriptProvider.write(req);
+  } catch (e) {
+    console.error("[assistant] script provider failed, using mock:", e);
+    return new MockClaude().write(req);
+  }
+}
+
+type Draft = Omit<PlanItem, "id" | "agentId" | "createdAt" | "updatedAt" | "weekOf">;
+
+/** First topic, starting at `start`, whose title isn't already in this week's plan. */
+function pickTopic<T>(list: T[], start: number, titleOf: (t: T) => string, used: Set<string>): T {
+  for (let k = 0; k < list.length; k++) {
+    const t = list[(start + k) % list.length];
+    if (!used.has(titleOf(t))) return t;
+  }
+  return list[start % list.length];
+}
+
+async function draftFor(
+  agent: Agent,
+  type: ContentTypeKey,
+  slot: "mandatory" | "extra",
+  lock: Date,
+  n: number,
+  prompt?: string,
+  used: Set<string> = new Set(),
+): Promise<Draft> {
+  const def = CONTENT_TYPES[type];
+  const credits = creditsFor(type, agent.plan);
+  const niche = (agent.niche || "real estate").toLowerCase();
+  const wk = weekIndex(lock);
+  const base: Draft = {
+    slot,
+    contentType: type,
+    title: def.label,
+    hook: "",
+    script: "",
+    caption: "",
+    onScreen: "",
+    source: "",
+    credits,
+    borrowed: 0,
+    status: "review",
+    needs: null,
+    options: null,
+    choice: null,
+    note: null,
+    autoPicked: false,
+    contentId: null,
+  };
+
+  if (type === "marketing") {
+    return { ...base, title: "Pick this week's design", options: JSON.stringify(designOptions(lock, agent)), status: "review" };
+  }
+  if (type === "gallery" || type === "picture") {
+    return { ...base, title: prompt ? cap(prompt, 60) : def.label, needs: def.needs ?? null, status: def.needs ? "needs_input" : "review", note: prompt ?? null };
+  }
+  if (type === "footage-edit") {
+    return { ...base, title: prompt ? cap(prompt, 60) : def.label, needs: def.needs ?? null, status: "needs_input", note: prompt ?? null };
+  }
+  if ((type === "tour" || type === "premium-tour") && !prompt) {
+    return { ...base, title: `${def.label}: add a listing`, needs: def.needs ?? null, status: "needs_input" };
+  }
+
+  let inputs: Record<string, string>;
+  let title: string;
+  let source = "";
+  let videoType = def.scriptType ?? "talking-head";
+  if (prompt) {
+    videoType = "video-agent";
+    inputs = { prompt };
+    title = cap(prompt, 60);
+  } else if (type === "local-update") {
+    const fill = (x: string) => x.replaceAll("{city}", agent.city);
+    const t = pickTopic(LOCAL_TOPICS, wk + n, (x) => fill(x.title), used);
+    inputs = { topic: fill(t.topic), angle: fill(t.angle), area: agent.city };
+    title = fill(t.title);
+    source = `Numbers from your local real estate board; story from ${agent.city} news. We check every fact before production.`;
+  } else if (type === "breaking-news") {
+    inputs = { area: agent.city, topic: "made headlines this week", facts: "we'll drop in the week's top local story, checked against the news before production.", take: "it can change what your home is worth and how fast it sells" };
+    title = `${agent.city} breaking news`;
+    source = `Picked from this week's ${agent.city} news. We confirm the story is current before production.`;
+  } else if (type === "market-update") {
+    inputs = { area: agent.city, stat: "this month's benchmark price and days on market", take: "what it means right now" };
+    title = `${agent.city} market update`;
+    source = "Numbers from your local real estate board.";
+  } else {
+    const fill = (x: string) => x.replaceAll("{niche}", niche).replaceAll("{city}", agent.city);
+    const t = pickTopic(NICHE_TOPICS, wk + n, (x) => cap(fill(x.topic), 70), used);
+    inputs = { topic: fill(t.topic), angle: fill(t.angle) };
+    title = cap(fill(t.topic), 70);
+  }
+
+  const s = await writeScript(agent, videoType, inputs);
+  return { ...base, title, hook: s.hook, script: s.script, caption: s.caption, onScreen: s.onScreen ?? "", source };
+}
+
+function cap(s: string, n: number) {
+  const t = s.trim().replace(/\s+/g, " ");
+  return t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t;
+}
+
+/** Make sure the agent has a plan for the coming production lock. Returns the lock date. */
+export async function ensureWeekPlan(agent: Agent, now = new Date()): Promise<Date> {
+  const tz = safeZone(agent.timezone);
+  const lock = nextLock(now, tz);
+  const existing = await prisma.planItem.count({ where: { agentId: agent.id, weekOf: lock } });
+  if (existing > 0) return lock;
+
+  const mandatory = planDef(agent.plan).mandatory;
+  const drafts = await Promise.all(mandatory.map((t, i) => draftFor(agent, t, "mandatory", lock, i)));
+  // Re-check: another request may have created the plan while we drafted.
+  if ((await prisma.planItem.count({ where: { agentId: agent.id, weekOf: lock } })) > 0) return lock;
+  await prisma.planItem.createMany({ data: drafts.map((d) => ({ ...d, agentId: agent.id, weekOf: lock })) });
+  await logActivity(agent.id, "script", `Wrote next week's plan: ${drafts.length} pieces, ready for your review.`);
+  return lock;
+}
+
+export async function addPlanItem(agent: Agent, type: ContentTypeKey, lock: Date, opts: { prompt?: string; borrow?: number } = {}) {
+  const existing = await prisma.planItem.findMany({ where: { agentId: agent.id, weekOf: lock }, select: { title: true } });
+  const d = await draftFor(agent, type, "extra", lock, existing.length, opts.prompt, new Set(existing.map((e) => e.title)));
+  return prisma.planItem.create({ data: { ...d, borrowed: opts.borrow ?? 0, agentId: agent.id, weekOf: lock } });
+}
+
+export async function logActivity(agentId: string, kind: string, text: string) {
+  await prisma.activity.create({ data: { agentId, kind, text } });
+}
+
+// ── Plain-language requests ────────────────────────────────────────────────
+
+export type Interpretation = {
+  kind: "video" | "picture" | "footage-edit" | "cma" | "question";
+  contentType: ContentTypeKey | null;
+  title: string;
+};
+
+export function interpret(prompt: string, plan: string): Interpretation {
+  const p = prompt.toLowerCase();
+  const has = (...words: string[]) => words.some((w) => p.includes(w));
+  const pick = (t: ContentTypeKey, fallback: ContentTypeKey): ContentTypeKey => (canOrder(t, plan) ? t : fallback);
+
+  if (has("cma", "comparative market", "listing presentation", "listing appointment", "seller meeting", "pricing a home", "price my")) {
+    return { kind: "cma", contentType: "cma", title: "CMA prep" };
+  }
+  if (has("footage", "my clips", "raw video", "edit my", "cut my", "i filmed", "my video")) {
+    return { kind: "footage-edit", contentType: "footage-edit", title: "Edit your footage" };
+  }
+  if (has("premium", "cinematic")) return { kind: "video", contentType: pick("premium-tour", "tour"), title: "Premium tour" };
+  if (has("tour", "walkthrough", "walk through", "walk-through")) return { kind: "video", contentType: "tour", title: "Property tour" };
+  if (has("gallery", "carousel")) return { kind: "picture", contentType: "gallery", title: "Photo gallery" };
+  if (has("market update", "stats", "numbers", "benchmark", "market report")) return { kind: "video", contentType: "market-update", title: "Market update" };
+  if (has("breaking", "news")) return { kind: "video", contentType: "breaking-news", title: "Breaking news" };
+  if (has("picture", "graphic", "flyer", "post for", "open house", "just sold", "just listed post", "quote", "holiday", "design")) {
+    return { kind: "picture", contentType: "picture", title: "Picture post" };
+  }
+  const isQuestion = /\?\s*$/.test(prompt.trim()) || /^(how|what|when|why|where|who|can|do|does|is|are|should|will)\b/.test(p.trim());
+  if (isQuestion && !has("make", "create", "script", "film", "record", "write")) {
+    return { kind: "question", contentType: null, title: "Question" };
+  }
+  return { kind: "video", contentType: pick("avatar", "voiceover"), title: "Video" };
+}
+
+function vaSystem(agent: Agent) {
+  const plan = planDef(agent.plan);
+  return `You are Reelty, a virtual assistant for real estate agent ${agent.name} (${agent.brokerage || "brokerage not set"}) in ${agent.city}, ${agent.country === "US" ? "USA" : "Canada"}. Niche: ${agent.niche}.
+Plan: ${plan.key}, ${plan.weeklyCredits} credits a week. Each week we make: ${plan.mandatory.map((t) => CONTENT_TYPES[t].label).join(", ")}.
+Weekly cycle: scripts out Thursday/Friday, the agent reviews until Sunday 9pm their time, we produce overnight, Monday they approve posts.
+Answer in plain, friendly sentences, short. No markdown headings. Never invent market numbers: say where the number would come from (the local board) instead.`;
+}
+
+const CANNED: [RegExp, (a: Agent) => string][] = [
+  [/credit/, (a) => `You get ${planDef(a.plan).weeklyCredits} credits every week on ${planDef(a.plan).key}. Your weekly content is paid first, the rest is yours for extras, and anything unused rolls over. Credits refresh Sunday at 9pm, your time.`],
+  [/deadline|sunday|when.*(due|lock)|production/, () => "Review and pick by Sunday 9pm your time. Anything you haven't touched by then, I'll pick for you so nothing is late. Production runs overnight and Monday you just approve posts."],
+  [/lead|dm|comment/, (a) => planDef(a.plan).autoResponders
+    ? "When someone comments one of your keywords, I reply publicly and send them a DM, then the lead shows up in Leads for you to follow up."
+    : "Keyword auto-replies come with Growth and Pro. On Starter, comments and DMs go to your socials as usual."],
+  [/post|schedule|approve/, () => "Everything lands in your Library on Monday. Approve each post and it's scheduled to your socials. You can change the date or caption before approving."],
+];
+
+export async function answerQuestion(agent: Agent, prompt: string): Promise<string> {
+  if (assistantText) {
+    try {
+      const t = await assistantText(vaSystem(agent), prompt);
+      if (t) return t;
+    } catch (e) {
+      console.error("[assistant] Claude answer failed:", e);
+    }
+  }
+  const p = prompt.toLowerCase();
+  const hit = CANNED.find(([re]) => re.test(p));
+  return hit
+    ? hit[1](agent)
+    : "Good question. I've passed it to the Reelty team and they'll get back to you within a business day. Meanwhile, I can make videos, picture posts, edit your footage, or prep a CMA: just ask.";
+}
+
+export async function cmaOutline(agent: Agent, prompt: string): Promise<string> {
+  if (assistantText) {
+    try {
+      const t = await assistantText(
+        vaSystem(agent),
+        `Prepare a CMA plan and listing-presentation outline for this request: "${prompt}". List the comparables to pull (criteria, not invented addresses), adjustments to consider, a suggested price-range method, and a 6-slide presentation outline. Keep it under 250 words, plain text with short numbered lines.`,
+      );
+      if (t) return t;
+    } catch (e) {
+      console.error("[assistant] Claude CMA failed:", e);
+    }
+  }
+  return [
+    `Here's your CMA plan for: ${cap(prompt, 120)}`,
+    "1. Comparables: pull 3 to 6 sales from the last 90 days within 1 km, same property type, ±15% size, ±10 years built. Add 2 to 3 active and 1 to 2 expired listings as context.",
+    "2. Adjust for size, bedrooms and baths, garage, basement finish, lot and condition.",
+    "3. Price range: adjusted sold comps set the range; actives show the competition; expireds show the ceiling.",
+    "4. Presentation outline: (1) About you and your results, (2) The market right now from your local board, (3) The comps and adjustments, (4) Recommended price range, (5) Your marketing plan: Reelty videos, tours, socials, (6) Next steps and timeline.",
+    "Send me the address and I'll draft the slides' wording.",
+  ].join("\n");
+}
+
+// ── What the assistant needs from the agent ───────────────────────────────
+
+export type NeedsYou = { id: string; title: string; detail: string; href: string; urgent?: boolean };
+
+export function needsYou(input: {
+  agent: Agent;
+  items: PlanItem[];
+  readyPosts: number;
+  newLeads: number;
+  connectedSocials: number;
+  lockLabel: string;
+}): NeedsYou[] {
+  const { agent, items, readyPosts, newLeads, connectedSocials, lockLabel } = input;
+  const out: NeedsYou[] = [];
+  const toReview = items.filter((i) => i.status === "review" && i.contentType !== "marketing");
+  const toPick = items.filter((i) => i.contentType === "marketing" && i.choice === null && i.status === "review");
+  const needsInput = items.filter((i) => i.status === "needs_input");
+
+  if (readyPosts > 0) out.push({ id: "posts", title: `Approve ${readyPosts} post${readyPosts > 1 ? "s" : ""}`, detail: "Ready in your Library. Approve and they go out on schedule.", href: "/dashboard/library", urgent: true });
+  if (toReview.length) out.push({ id: "review", title: `Review ${toReview.length} script${toReview.length > 1 ? "s" : ""}`, detail: `Approve or ask for changes by ${lockLabel}.`, href: "/dashboard/week" });
+  if (toPick.length) out.push({ id: "pick", title: toPick.length > 1 ? `Pick ${toPick.length} designs` : "Pick your design", detail: `3 options ready. If you don't pick by ${lockLabel}, I'll choose.`, href: "/dashboard/week" });
+  for (const i of needsInput) {
+    const listing = ["tour", "premium-tour", "gallery"].includes(i.contentType);
+    const what = i.title.replace(/: add a listing$/, "");
+    const detail = listing
+      ? i.slot === "extra"
+        ? `For "${what}". Send it by ${lockLabel}, or remove the extra.`
+        : `For "${what}". No listing this week? Swap it for another video.`
+      : `For "${what}". Send it by ${lockLabel}, or remove it to get the credits back.`;
+    out.push({ id: `in-${i.id}`, title: `Send ${i.needs ?? "details"}`, detail, href: "/dashboard/week" });
+  }
+  if (newLeads > 0) out.push({ id: "leads", title: `${newLeads} new lead${newLeads > 1 ? "s" : ""}`, detail: "People who asked for info. A quick personal reply wins them.", href: "/dashboard/leads", urgent: true });
+  if (planDef(agent.plan).avatar && agent.twinStatus === "none") out.push({ id: "twin", title: "Record your avatar clip", detail: "A short clip of you talking becomes your digital twin.", href: "/dashboard/settings" });
+  if (connectedSocials === 0) out.push({ id: "socials", title: "Connect your socials", detail: "So approved posts go out automatically.", href: "/dashboard/settings" });
+  if (!agent.logoUrl) out.push({ id: "logo", title: "Upload your logo", detail: "It goes on every design and video.", href: "/dashboard/settings" });
+  return out;
+}
+
+export function zoneNow(agent: Agent, now = new Date()) {
+  return zonedParts(now, safeZone(agent.timezone));
+}

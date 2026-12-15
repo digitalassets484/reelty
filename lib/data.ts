@@ -1,5 +1,59 @@
 import { prisma } from "./db";
 import type { ContentItem, SocialAccount, WeeklyScript } from "./mock-data";
+import { ensureWeekPlan, creditSummary, needsYou, type CreditSummary, type NeedsYou } from "./assistant";
+import { planDef, type PlanDef } from "./plans";
+import { formatLocal, safeZone, stageAt, type Stage } from "./zone";
+
+export type PlanItemView = {
+  id: string;
+  slot: string;
+  contentType: string;
+  title: string;
+  hook: string;
+  script: string;
+  caption: string;
+  onScreen: string;
+  source: string;
+  credits: number;
+  borrowed: number;
+  status: string;
+  needs: string | null;
+  options: { label: string; note: string }[];
+  choice: number | null;
+  note: string | null;
+  autoPicked: boolean;
+};
+
+export type LeadView = {
+  id: string;
+  name: string;
+  handle: string;
+  platform: string;
+  source: string;
+  keyword: string | null;
+  message: string;
+  status: string;
+  createdAt: string;
+};
+
+export type RequestView = {
+  id: string;
+  prompt: string;
+  kind: string;
+  contentType: string | null;
+  title: string;
+  reply: string;
+  credits: number;
+  status: string;
+  createdAt: string;
+};
+
+export type WeekView = {
+  lockAt: string; // ISO, Sunday 9pm in the agent's zone
+  lockLabel: string; // "Sun, Dec 20, 9:00 PM"
+  stage: Stage;
+  items: PlanItemView[];
+};
 
 export type AccountView = {
   id: string;
@@ -19,6 +73,10 @@ export type AccountView = {
   /** Instagram (or first) social handle, shown on picture posts. */
   handle: string;
   brand: { primary: string; secondary: string; logoLabel: string };
+  city: string;
+  country: string;
+  timezone: string;
+  aiRepliesOptIn: boolean;
 };
 
 export type DashboardData = {
@@ -28,18 +86,37 @@ export type DashboardData = {
   content: ContentItem[];
   socials: SocialAccount[];
   weekly: Pick<WeeklyScript, "id" | "tag" | "title" | "hook" | "caption">[];
+  plan: PlanDef;
+  week: WeekView;
+  credits: CreditSummary;
+  needsYou: NeedsYou[];
+  leads: LeadView[];
+  requests: RequestView[];
+  activity: { id: string; kind: string; text: string; createdAt: string }[];
 };
 
 export async function getDashboardData(agentId: string): Promise<DashboardData | null> {
+  const base = await prisma.agent.findUnique({ where: { id: agentId } });
+  if (!base) return null;
+  const now = new Date();
+  const tz = safeZone(base.timezone);
+  const lock = await ensureWeekPlan(base, now);
+
   const agent = await prisma.agent.findUnique({
     where: { id: agentId },
     include: {
       socials: true,
       content: { orderBy: { createdAt: "desc" } },
       weeklyScripts: { orderBy: { weekOf: "desc" } },
+      planItems: { where: { weekOf: lock }, orderBy: [{ slot: "desc" }, { createdAt: "asc" }] },
+      leads: { orderBy: { createdAt: "desc" }, take: 100 },
+      requests: { orderBy: { createdAt: "desc" }, take: 30 },
+      activity: { orderBy: { createdAt: "desc" }, take: 20 },
     },
   });
   if (!agent) return null;
+  const lockLabel = formatLocal(lock, tz, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const connectedSocials = agent.socials.filter((s) => s.connected).length;
 
   return {
     storageEnabled: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
@@ -63,6 +140,10 @@ export async function getDashboardData(agentId: string): Promise<DashboardData |
         agent.socials.find((s) => s.handle.startsWith("@"))?.handle ||
         "",
       brand: { primary: agent.brandPrimary, secondary: agent.brandSecondary, logoLabel: agent.logoLabel },
+      city: agent.city,
+      country: agent.country,
+      timezone: tz,
+      aiRepliesOptIn: agent.aiRepliesOptIn,
     },
     content: agent.content.map((c) => ({
       id: c.id,
@@ -89,5 +170,78 @@ export async function getDashboardData(agentId: string): Promise<DashboardData |
       hook: w.hook,
       caption: w.caption,
     })),
+    plan: planDef(agent.plan),
+    week: {
+      lockAt: lock.toISOString(),
+      lockLabel,
+      stage: stageAt(now, tz),
+      items: sortPlan(agent.planItems, planDef(agent.plan).mandatory).map((i) => ({
+        id: i.id,
+        slot: i.slot,
+        contentType: i.contentType,
+        title: i.title,
+        hook: i.hook,
+        script: i.script,
+        caption: i.caption,
+        onScreen: i.onScreen,
+        source: i.source,
+        credits: i.credits,
+        borrowed: i.borrowed,
+        status: i.status,
+        needs: i.needs,
+        options: parseOptions(i.options),
+        choice: i.choice,
+        note: i.note,
+        autoPicked: i.autoPicked,
+      })),
+    },
+    credits: creditSummary(agent, agent.planItems),
+    needsYou: needsYou({
+      agent,
+      items: agent.planItems,
+      readyPosts: agent.content.filter((c) => c.status === "ready").length,
+      newLeads: agent.leads.filter((l) => l.status === "new" || l.status === "auto_replied" || l.status === "ai_replied").length,
+      connectedSocials,
+      lockLabel,
+    }),
+    leads: agent.leads.map((l) => ({
+      id: l.id,
+      name: l.name,
+      handle: l.handle,
+      platform: l.platform,
+      source: l.source,
+      keyword: l.keyword,
+      message: l.message,
+      status: l.status,
+      createdAt: l.createdAt.toISOString(),
+    })),
+    requests: agent.requests.map((r) => ({
+      id: r.id,
+      prompt: r.prompt,
+      kind: r.kind,
+      contentType: r.contentType,
+      title: r.title,
+      reply: r.reply,
+      credits: r.credits,
+      status: r.status,
+      createdAt: r.createdAt.toISOString(),
+    })),
+    activity: agent.activity.map((a) => ({ id: a.id, kind: a.kind, text: a.text, createdAt: a.createdAt.toISOString() })),
   };
+}
+
+function parseOptions(raw: string | null): { label: string; note: string }[] {
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v.map((o) => ({ label: String(o.label ?? ""), note: String(o.note ?? "") })) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Weekly pieces in the plan's order (local update first), then extras oldest first. */
+function sortPlan<T extends { slot: string; contentType: string; createdAt: Date }>(items: T[], order: string[]): T[] {
+  const rank = (i: T) => (i.slot === "extra" ? 1000 : order.indexOf(i.contentType) === -1 ? 999 : order.indexOf(i.contentType));
+  return [...items].sort((a, b) => rank(a) - rank(b) || a.createdAt.getTime() - b.createdAt.getTime());
 }

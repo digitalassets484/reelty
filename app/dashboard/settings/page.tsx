@@ -7,11 +7,14 @@ import { PLANS, platformLabel } from "@/lib/mock-data";
 import { startCheckout } from "@/app/billing-actions";
 import { updateProfile, toggleSocial, setApprove as persistApprove } from "@/app/settings-actions";
 import { FileUpload } from "@/components/dashboard/FileUpload";
+import { setAiReplies, updateAssistantSettings } from "@/app/assistant-actions";
+import { TIMEZONES } from "@/lib/zone";
 import { CheckCircle2, Clock, Plus } from "lucide-react";
 
 export default function SettingsPage() {
-  const { agent, socials, storageEnabled } = useDashboard();
+  const { agent, socials, storageEnabled, plan: va } = useDashboard();
   const [approve, setApprove] = useState(agent.approveBeforePosting);
+  const [aiReplies, setAi] = useState(agent.aiRepliesOptIn);
   const plan = PLANS.find((p) => p.name === agent.plan) ?? PLANS[1];
 
   return (
@@ -83,6 +86,60 @@ export default function SettingsPage() {
           </div>
           <p className="mt-2 text-xs text-ink/45">Your face goes on every picture post. A clear, well-lit photo works best.</p>
           <button type="submit" className="btn-primary mt-5 !py-2.5 text-sm">Save brand kit</button>
+        </form>
+
+        {/* Assistant */}
+        <form action={updateAssistantSettings} className="card p-7">
+          <h2 className="font-bold text-ink">Your assistant</h2>
+          <p className="mt-1 text-sm text-ink/55">
+            Your city drives local updates and breaking news; your country picks the holidays. Deadlines (Sunday 9pm) use your time zone.
+          </p>
+          <div className="mt-5 grid gap-5 sm:grid-cols-3">
+            <div>
+              <label className="label" htmlFor="city">City</label>
+              <input id="city" name="city" className="input" defaultValue={agent.city} placeholder="Calgary" />
+            </div>
+            <div>
+              <label className="label" htmlFor="country">Country</label>
+              <select id="country" name="country" className="input" defaultValue={agent.country}>
+                <option value="CA">Canada</option>
+                <option value="US">United States</option>
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="timezone">Time zone</label>
+              <select id="timezone" name="timezone" className="input" defaultValue={agent.timezone}>
+                {TIMEZONES.map((z) => (
+                  <option key={z} value={z}>
+                    {z.split("/")[1].replace("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <button type="submit" className="btn-primary mt-5 !py-2.5 text-sm">Save</button>
+
+          {va.aiReplies && (
+            <div className="mt-6 flex items-center justify-between border-t border-ink/5 pt-5">
+              <div>
+                <div className="text-sm font-semibold text-ink">AI replies to DMs and comments</div>
+                <div className="text-xs text-ink/45">Pro. I answer questions in your voice and hand you the warm leads.</div>
+              </div>
+              <button
+                type="button"
+                aria-label="AI replies"
+                onClick={async () => {
+                  const v = !aiReplies;
+                  setAi(v);
+                  const r = await setAiReplies(v);
+                  if (!r.ok) setAi(!v);
+                }}
+                className={`relative h-7 w-12 rounded-full transition ${aiReplies ? "bg-brand" : "bg-ink/20"}`}
+              >
+                <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${aiReplies ? "left-6" : "left-1"}`} />
+              </button>
+            </div>
+          )}
         </form>
 
         {/* Digital twin */}

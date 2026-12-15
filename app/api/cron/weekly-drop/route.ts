@@ -1,38 +1,35 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { weeklyScriptsFor } from "@/lib/weekly";
+import { ensureWeekPlan } from "@/lib/assistant";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
-// Monday-morning job: regenerate each agent's 3 weekly drafts.
+// Thursday release: write next week's plan (scripts, design options, tour asks)
+// for every agent, so they have Thu to Sunday 9pm to review. Agents who already
+// have a plan for the coming lock are left alone.
 // Secured by CRON_SECRET (Vercel Cron sends it as a Bearer token).
-// In dev with no secret set, it runs unauthenticated for testing.
 function authorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET;
-  if (!secret) return true;
+  if (!secret) return process.env.NODE_ENV !== "production";
   return req.headers.get("authorization") === `Bearer ${secret}`;
 }
 
 async function run(req: Request) {
-  if (!authorized(req)) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
-
+  if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const agents = await prisma.agent.findMany();
-  let created = 0;
-
+  let planned = 0;
+  const failed: string[] = [];
   for (const agent of agents) {
-    // Replace only un-approved drafts; approved ones already left as content.
-    await prisma.weeklyScript.deleteMany({ where: { agentId: agent.id, status: "pending" } });
-    const rows = await weeklyScriptsFor(agent);
-    await prisma.weeklyScript.createMany({
-      data: rows.map((r) => ({ ...r, agentId: agent.id })),
-    });
-    created += rows.length;
+    try {
+      await ensureWeekPlan(agent);
+      planned++;
+    } catch (e) {
+      console.error("[weekly-drop] plan failed for", agent.id, e);
+      failed.push(agent.id);
+    }
   }
-
-  return NextResponse.json({ ok: true, agents: agents.length, created, at: new Date().toISOString() });
+  return NextResponse.json({ ok: true, agents: agents.length, planned, failed, at: new Date().toISOString() });
 }
 
 export async function GET(req: Request) {
