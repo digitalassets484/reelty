@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { Topbar } from "@/components/dashboard/Topbar";
 import { useDashboard } from "@/components/DashboardProvider";
 import { PlanItemCard } from "@/components/dashboard/PlanItemCard";
-import { Countdown, TypeIcon } from "@/components/dashboard/va";
+import { Countdown } from "@/components/dashboard/va";
+import { sampleImage } from "@/lib/sample-images";
 import { addExtra, approveAllScripts } from "@/app/assistant-actions";
 import { creditsFor, extrasFor, type ContentTypeKey } from "@/lib/plans";
 import { CheckCheck, Clock, Loader2, Plus, Zap } from "lucide-react";
@@ -126,9 +127,8 @@ export default function WeekPage() {
                 onClick={() => add(t.key)}
                 className="group flex items-start gap-3 rounded-xl p-4 text-left ring-1 ring-ink/10 transition hover:ring-brand/50 disabled:opacity-60"
               >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-ink/[0.04] text-ink/60 group-hover:bg-brand/10 group-hover:text-brand">
-                  <TypeIcon type={t.key} size={16} />
-                </span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={sampleImage(t.key)} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover object-top ring-1 ring-ink/10" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-sm font-bold text-ink">{t.label}</span>

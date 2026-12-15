@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Topbar } from "@/components/dashboard/Topbar";
 import { AskBar } from "@/components/dashboard/AskBar";
 import { useDashboard } from "@/components/DashboardProvider";
-import { Ago, Countdown, StatusChip, TypeIcon } from "@/components/dashboard/va";
+import { Ago, Countdown, StatusChip } from "@/components/dashboard/va";
+import { sampleImage } from "@/lib/sample-images";
 import { ArrowRight, CheckCircle2, Clapperboard, Flame, PartyPopper, Sparkles, Zap } from "lucide-react";
 import type { Stage } from "@/lib/zone";
 
@@ -142,9 +143,8 @@ export default function TodayPage() {
             <ul className="space-y-2">
               {week.items.map((i) => (
                 <li key={i.id} className="flex items-center gap-3 rounded-xl p-2 hover:bg-ink/[0.02]">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand">
-                    <TypeIcon type={i.contentType} size={16} />
-                  </span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={sampleImage(i.contentType)} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-lg object-cover object-top ring-1 ring-ink/10" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-ink">{i.title}</div>
                     <div className="text-xs text-ink/45">

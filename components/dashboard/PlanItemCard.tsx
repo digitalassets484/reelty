@@ -14,6 +14,7 @@ import {
   swapPlanItem,
 } from "@/app/assistant-actions";
 import { StatusChip, TypeIcon, typeLabel } from "@/components/dashboard/va";
+import { designSample, sampleImage } from "@/lib/sample-images";
 import { Check, ChevronDown, Info, Loader2, MessageSquareText, Pencil, Repeat, Send, Trash2 } from "lucide-react";
 
 export function PlanItemCard({ item, plan, locked }: { item: PlanItemView; plan: string; locked: boolean }) {
@@ -48,9 +49,12 @@ export function PlanItemCard({ item, plan, locked }: { item: PlanItemView; plan:
   return (
     <article className={`card overflow-hidden ${item.status === "review" || item.status === "needs_input" ? "ring-2 ring-amber-300/70" : ""}`}>
       <header className="flex items-center gap-3 p-5">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
-          <TypeIcon type={item.contentType} />
-        </span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={isDesign && item.choice !== null && item.options[item.choice] ? designSample(item.options[item.choice].label) : sampleImage(item.contentType)}
+          alt=""
+          className="h-12 w-12 shrink-0 rounded-xl object-cover object-top ring-1 ring-ink/10"
+        />
         <button type="button" onClick={() => setOpen(!open)} className="min-w-0 flex-1 text-left">
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-ink/40">
             <span>{typeLabel(item.contentType)}</span>
@@ -89,7 +93,11 @@ export function PlanItemCard({ item, plan, locked }: { item: PlanItemView; plan:
                       onClick={() => run(() => chooseDesign(item.id, idx))}
                       className={`rounded-xl p-4 text-left ring-1 transition ${chosen ? "bg-brand/5 ring-2 ring-brand" : "ring-ink/10 hover:ring-brand/50"} disabled:cursor-default`}
                     >
-                      <div className="mb-3 aspect-[4/5] rounded-lg bg-gradient-to-br from-ink/80 to-brand/70" />
+                      <div className="relative mb-3 aspect-[4/5] overflow-hidden rounded-lg bg-ink/5">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={designSample(o.label)} alt={`${o.label} sample`} loading="lazy" className="h-full w-full object-cover object-top" />
+                        <span className="chip absolute bottom-2 left-2 bg-black/60 !px-2 !py-0.5 text-[10px] text-white">Sample</span>
+                      </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-bold text-ink">{o.label}</span>
                         {chosen && <Check size={16} className="text-brand" />}

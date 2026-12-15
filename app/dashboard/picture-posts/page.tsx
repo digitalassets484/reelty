@@ -1,5 +1,6 @@
 "use client";
 
+import { sampleImage } from "@/lib/sample-images";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Topbar } from "@/components/dashboard/Topbar";
@@ -210,9 +211,11 @@ function TemplatesMode({ agent }: { agent: AccountView }) {
               }}
               className="card group overflow-hidden p-0 text-left transition hover:shadow-glow"
             >
-              <div className={`relative flex aspect-square items-center justify-center bg-gradient-to-br ${t.accent} text-white`}>
-                <ImageIcon size={30} />
-                {t.badge && <span className="chip absolute right-3 top-3 bg-white/20 text-[11px] text-white">{t.badge}</span>}
+              <div className={`relative flex aspect-square items-center justify-center overflow-hidden bg-gradient-to-br ${t.accent} text-white`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={sampleImage(t.id, "picture")} alt={`${t.name} sample`} loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top transition group-hover:scale-[1.03]" />
+                <span className="chip absolute bottom-3 left-3 bg-black/60 !px-2 !py-0.5 text-[10px] text-white">Sample</span>
+                {t.badge && <span className="chip absolute right-3 top-3 bg-brand text-[11px] text-white">{t.badge}</span>}
               </div>
               <div className="p-4 font-semibold text-ink">{t.name}</div>
             </button>
