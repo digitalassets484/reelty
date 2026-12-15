@@ -90,10 +90,16 @@ function designOptions(lock: Date, agent: Agent) {
   return opts;
 }
 
+const SCRIPT_TIMEOUT_MS = 7000;
+
 async function writeScript(agent: Agent, videoType: string, inputs: Record<string, string>) {
   const req = { videoType, brokerage: agent.brokerage || "your brokerage", agentName: agent.name, inputs };
   try {
-    return await scriptProvider.write(req);
+    // A slow AI call must never hold up the agent's page: fall back after 7s.
+    return await Promise.race([
+      scriptProvider.write(req),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("script timeout")), SCRIPT_TIMEOUT_MS)),
+    ]);
   } catch (e) {
     console.error("[assistant] script provider failed, using mock:", e);
     return new MockClaude().write(req);

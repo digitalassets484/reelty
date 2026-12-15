@@ -4,6 +4,9 @@ import { DashboardProvider } from "@/components/DashboardProvider";
 import { getSessionAgentId } from "@/lib/auth";
 import { getDashboardData } from "@/lib/data";
 
+// First load of the week writes the plan with AI; give it room.
+export const maxDuration = 60;
+
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const id = await getSessionAgentId();
   if (!id) redirect("/login");

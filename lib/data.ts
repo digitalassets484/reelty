@@ -2,7 +2,7 @@ import { prisma } from "./db";
 import type { ContentItem, SocialAccount, WeeklyScript } from "./mock-data";
 import { ensureWeekPlan, creditSummary, needsYou, type CreditSummary, type NeedsYou } from "./assistant";
 import { planDef, type PlanDef } from "./plans";
-import { formatLocal, safeZone, stageAt, type Stage } from "./zone";
+import { formatLocal, nextLock, safeZone, stageAt, type Stage } from "./zone";
 
 export type PlanItemView = {
   id: string;
@@ -100,7 +100,14 @@ export async function getDashboardData(agentId: string): Promise<DashboardData |
   if (!base) return null;
   const now = new Date();
   const tz = safeZone(base.timezone);
-  const lock = await ensureWeekPlan(base, now);
+  // The plan is written on first load of the week. If that fails (AI or DB
+  // hiccup), still show the dashboard; the next load or the Thursday job retries.
+  let lock = nextLock(now, tz);
+  try {
+    lock = await ensureWeekPlan(base, now);
+  } catch (e) {
+    console.error("[dashboard] could not write the weekly plan:", e);
+  }
 
   const agent = await prisma.agent.findUnique({
     where: { id: agentId },
