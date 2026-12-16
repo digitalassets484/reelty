@@ -21,10 +21,17 @@ import {
   HardHat,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { HomeVideos, type HomeVideo } from "@/components/HomeVideos";
 import { PLAN_DEFS, type PlanKey } from "@/lib/plans";
 
-const HOME_VIDEO_URL = process.env.NEXT_PUBLIC_HOME_VIDEO_URL || "";
+// Comma-separated video URLs, in the order they rotate (hooks A, B, C).
+const HOME_VIDEO_TITLES = ["Why aren't you posting?", "They just show up", "It runs itself"];
 const HOME_VIDEO_POSTER = process.env.NEXT_PUBLIC_HOME_VIDEO_POSTER || "/samples/city-aerial.jpg";
+const HOME_VIDEOS: HomeVideo[] = (process.env.NEXT_PUBLIC_HOME_VIDEO_URLS || process.env.NEXT_PUBLIC_HOME_VIDEO_URL || "")
+  .split(",")
+  .map((u) => u.trim())
+  .filter(Boolean)
+  .map((src, n) => ({ src, title: HOME_VIDEO_TITLES[n] ?? `Video ${n + 1}`, poster: HOME_VIDEO_POSTER }));
 
 export const metadata = {
   title: "Reelty · Done-for-you social content for realtors",
@@ -118,21 +125,12 @@ export default function Home() {
         </div>
       </section>
 
-      {/* EXPLAINER VIDEO (shows once NEXT_PUBLIC_HOME_VIDEO_URL is set) */}
-      {HOME_VIDEO_URL && (
+      {/* EXPLAINER VIDEOS (show once NEXT_PUBLIC_HOME_VIDEO_URLS is set) */}
+      {HOME_VIDEOS.length > 0 && (
         <section className="pb-16">
           <div className="mx-auto max-w-4xl px-5 sm:px-6">
-            <div className="overflow-hidden rounded-3xl bg-ink shadow-2xl ring-1 ring-ink/10">
-              <video
-                src={HOME_VIDEO_URL}
-                poster={HOME_VIDEO_POSTER}
-                controls
-                playsInline
-                preload="metadata"
-                className="aspect-video w-full"
-              />
-            </div>
-            <p className="mt-3 text-center text-sm text-ink/50">See how Reelty works in under two minutes.</p>
+            <HomeVideos videos={HOME_VIDEOS} />
+            <p className="mt-3 text-center text-sm text-ink/50">See how Reelty works in about a minute and a half.</p>
           </div>
         </section>
       )}
