@@ -54,7 +54,7 @@ export function HomeVideos({ videos }: { videos: HomeVideo[] }) {
               if (ref.current) ref.current.currentTime = 0;
               setMuted(false);
             }}
-            className="absolute bottom-4 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-ink shadow-lg transition hover:bg-white/90"
+            className="absolute right-4 top-4 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-ink shadow-lg transition hover:bg-white/90"
           >
             <Volume2 size={16} /> Play with sound
           </button>

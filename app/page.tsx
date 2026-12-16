@@ -26,8 +26,10 @@ import { PLAN_DEFS, type PlanKey } from "@/lib/plans";
 
 // Comma-separated video URLs, in the order they rotate (hooks A, B, C).
 const HOME_VIDEO_TITLES = ["Why aren't you posting?", "They just show up", "It runs itself"];
-const HOME_VIDEO_POSTER = process.env.NEXT_PUBLIC_HOME_VIDEO_POSTER || "/samples/city-aerial.jpg";
-const HOME_VIDEOS: HomeVideo[] = (process.env.NEXT_PUBLIC_HOME_VIDEO_URLS || process.env.NEXT_PUBLIC_HOME_VIDEO_URL || "")
+const HOME_VIDEO_POSTER = process.env.NEXT_PUBLIC_HOME_VIDEO_POSTER || "/videos/poster.jpg";
+// Defaults to the three videos in public/videos; env vars can point at a CDN instead.
+const HOME_VIDEO_DEFAULT = "/videos/reelty_home_A.mp4,/videos/reelty_home_B.mp4,/videos/reelty_home_C.mp4";
+const HOME_VIDEOS: HomeVideo[] = (process.env.NEXT_PUBLIC_HOME_VIDEO_URLS || process.env.NEXT_PUBLIC_HOME_VIDEO_URL || HOME_VIDEO_DEFAULT)
   .split(",")
   .map((u) => u.trim())
   .filter(Boolean)
