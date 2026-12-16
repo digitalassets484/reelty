@@ -1,17 +1,18 @@
 import { redirect } from "next/navigation";
 import { getCurrentAgent } from "@/lib/auth";
 import { confirmCheckoutSession } from "@/lib/billing";
-import { parseAnswers, slotsFor } from "@/lib/onboarding";
+import { parseAnswers } from "@/lib/onboarding";
 import { TIMEZONES } from "@/lib/zone";
 import { prisma } from "@/lib/db";
-import { OnboardingWizard, type FileState } from "@/components/onboarding/OnboardingWizard";
+import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
+import type { FileState } from "@/components/onboarding/UploadSlots";
 import { SetupWaiting } from "@/components/onboarding/SetupWaiting";
 
 export const dynamic = "force-dynamic";
 // Submitting writes the first week's plan with AI; give it room.
 export const maxDuration = 60;
 
-type Search = { session_id?: string; edit?: string; preview?: string; plan?: string; upgraded?: string };
+type Search = { session_id?: string; edit?: string; preview?: string; plan?: string; upgraded?: string; stage?: string };
 
 export default async function OnboardingPage({ searchParams }: { searchParams: Search }) {
   let agent = await getCurrentAgent();
@@ -40,11 +41,13 @@ export default async function OnboardingPage({ searchParams }: { searchParams: S
   };
   const firstName = agent.name.split(" ")[0] || "there";
 
+  const storageEnabled = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  if (preview && searchParams.stage === "setup") {
+    const none: FileState = { headshot: null, logo: null, "twin-clip": null, "consent-clip": null, "voice-sample": null };
+    return <SetupWaiting agentId={agent.id} firstName={firstName} plan={plan} files={none} storageEnabled={storageEnabled} preview />;
+  }
   if (!preview && agent.onboardingStage === "setup" && searchParams.edit !== "1") {
-    const stillNeeded = slotsFor(plan)
-      .filter((s) => !files[s.kind])
-      .map((s) => s.title);
-    return <SetupWaiting firstName={firstName} plan={plan} stillNeeded={stillNeeded} />;
+    return <SetupWaiting agentId={agent.id} firstName={firstName} plan={plan} files={files} storageEnabled={storageEnabled} />;
   }
 
   return (
@@ -55,8 +58,6 @@ export default async function OnboardingPage({ searchParams }: { searchParams: S
       initial={preview ? {} : parseAnswers(agent.onboarding)}
       defaults={{ displayName: firstName, brokerage: agent.brokerage }}
       timezones={[...TIMEZONES]}
-      files={preview ? { headshot: null, logo: null, "twin-clip": null, "consent-clip": null, "voice-sample": null } : files}
-      storageEnabled={Boolean(process.env.BLOB_READ_WRITE_TOKEN)}
       preview={preview}
       editing={agent.onboardingStage === "setup"}
     />

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getCurrentAgent } from "@/lib/auth";
-import { cleanAnswers, missingRequired, parseAnswers, SOCIAL_FIELDS, slotsFor, type Answers } from "@/lib/onboarding";
+import { cleanAnswers, missingRequired, parseAnswers, SOCIAL_FIELDS, type Answers } from "@/lib/onboarding";
 import { TIMEZONES } from "@/lib/zone";
 import { ensureWeekPlan, logActivity } from "@/lib/assistant";
 
@@ -56,7 +56,7 @@ export async function saveOnboardingAnswers(raw: unknown): Promise<Result> {
   return { ok: true };
 }
 
-/** Final submit: checks required answers + files, then moves the client to "setup". */
+/** Final submit: checks required answers, then moves the client to "setup", where they upload their files. */
 export async function submitOnboarding(raw: unknown): Promise<Result> {
   const saved = await saveOnboardingAnswers(raw);
   if (!saved.ok) return saved;
@@ -66,17 +66,6 @@ export async function submitOnboarding(raw: unknown): Promise<Result> {
 
   const answers = parseAnswers(agent.onboarding);
   const missing = missingRequired(answers, agent.plan);
-  const files: Record<string, string | null> = {
-    headshot: agent.headshotUrl,
-    logo: agent.logoUrl,
-    "twin-clip": agent.twinClipUrl,
-    "consent-clip": agent.consentClipUrl,
-    "voice-sample": agent.voiceSampleUrl,
-  };
-  // In demo mode (no file storage) uploads aren't kept, so don't block on them.
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
-    for (const s of slotsFor(agent.plan)) if (s.required && !files[s.kind]) missing.push(s.title);
-  }
   if (missing.length) return { ok: false, error: "A few things are still missing.", missing };
 
   const first = agent.onboardingStage === "questionnaire";
@@ -86,7 +75,7 @@ export async function submitOnboarding(raw: unknown): Promise<Result> {
   });
 
   if (first) {
-    await logActivity(agent.id, "info", "Got your answers and files. I'm planning your first week now, and your dashboard opens as soon as your posting account is ready.");
+    await logActivity(agent.id, "info", "Got your answers. I'm planning your first week now, and your dashboard opens as soon as your posting account is ready.");
     // Start ideation right away: the first week's plan is written from the answers.
     try {
       const fresh = await prisma.agent.findUnique({ where: { id: agent.id } });

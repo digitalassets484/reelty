@@ -67,6 +67,7 @@ export const STEPS: Step[] = [
     intro: "Your local updates, market numbers and holidays come from here.",
     fields: [
       { key: "city", label: "Main city", type: "text", required: true, placeholder: "Calgary" },
+      { key: "secondaryCity", label: "Secondary city", type: "text", placeholder: "e.g. Airdrie", hint: "Another city you work in. We'll mix in its local updates too." },
       { key: "country", label: "Country", type: "select", required: true, options: ["Canada", "United States"] },
       { key: "timezone", label: "Time zone", type: "select", required: true, options: [] /* filled from lib/zone TIMEZONES */ },
       { key: "areas", label: "Neighbourhoods and communities you serve", type: "textarea", placeholder: "Seton, Mahogany, Cochrane, Airdrie…" },
@@ -114,7 +115,7 @@ export const STEPS: Step[] = [
   },
 ];
 
-/** The last step: files. Which slots show depends on the plan. */
+/** Files, asked for after the questionnaire is submitted (on the setup screen). Which slots show depends on the plan. */
 export type UploadSlot = {
   kind: UploadKind;
   title: string;
@@ -158,11 +159,11 @@ export const UPLOAD_SLOTS: UploadSlot[] = [
   {
     kind: "consent-clip",
     title: "Consent video",
-    why: "HeyGen, who builds your avatar, needs you on camera saying you agree. Same outfit and spot as your training video, under 30 seconds.",
+    why: "A short clip of you on camera saying you agree to your avatar being made. Same outfit and spot as your training video, under 30 seconds.",
     required: false,
     plans: ["Growth", "Pro"],
     script:
-      "Read this to the camera: \"Hi, I'm [your full name]. I give HeyGen permission to use this footage to create my AI avatar and voice, for videos made by Reelty for my business.\"",
+      "Read this to the camera: \"Hi, I'm [your full name]. I give my permission for this footage to be used to create my AI avatar and voice, for videos made for my business.\"",
   },
   {
     kind: "voice-sample",
@@ -251,6 +252,7 @@ export function clientBrief(json: unknown): string {
     line("Goes by", "displayName"),
     line("Role", "role"),
     line("Sign-off", "tagline"),
+    line("Secondary city", "secondaryCity"),
     line("Areas served", "areas"),
     line("Local board (market numbers source)", "board"),
     line("Focus", "niches"),

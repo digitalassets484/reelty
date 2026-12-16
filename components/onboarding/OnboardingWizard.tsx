@@ -4,13 +4,9 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
-import { FileUpload } from "@/components/dashboard/FileUpload";
 import { saveOnboardingAnswers, submitOnboarding } from "@/app/onboarding-actions";
-import { STEPS, fieldsFor, slotsFor, answerText, type Answers, type Field } from "@/lib/onboarding";
-import type { UploadKind } from "@/lib/uploads";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Eye, FileVideo, Mic, Image as ImageIcon } from "lucide-react";
-
-export type FileState = Record<UploadKind, string | null>;
+import { STEPS, fieldsFor, answerText, type Answers, type Field } from "@/lib/onboarding";
+import { ArrowLeft, ArrowRight, Check, Eye } from "lucide-react";
 
 type Props = {
   agentId: string;
@@ -19,26 +15,21 @@ type Props = {
   initial: Answers;
   defaults: { displayName: string; brokerage: string };
   timezones: string[];
-  files: FileState;
-  storageEnabled: boolean;
   preview: boolean;
   editing: boolean;
 };
-
-const FILES_STEP = { key: "files", title: "Your face and brand", intro: "Your photo, logo and avatar footage. This is what makes the content yours." };
 
 function tzLabel(z: string) {
   return z.split("/")[1]?.replaceAll("_", " ") ?? z;
 }
 
 export function OnboardingWizard(props: Props) {
-  const { agentId, plan, firstName, timezones, files, storageEnabled, preview, editing } = props;
+  const { plan, firstName, timezones, preview, editing } = props;
   const router = useRouter();
-  const steps = [...STEPS, FILES_STEP];
+  const steps = STEPS;
   const [i, setI] = useState(0);
   const [errors, setErrors] = useState<string[]>([]);
   const [serverMsg, setServerMsg] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
   const [pending, start] = useTransition();
 
   const [answers, setAnswers] = useState<Answers>(() => {
@@ -55,14 +46,12 @@ export function OnboardingWizard(props: Props) {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (timezones.includes(tz)) setAnswers((a) => ({ ...a, timezone: tz }));
     }
-    if (window.location.hash === "#files") setI(steps.length - 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const isFiles = i === steps.length - 1;
+  const isLast = i === steps.length - 1;
   const step = steps[i];
-  const fields = useMemo(() => (isFiles ? [] : fieldsFor(STEPS[i], plan)), [i, isFiles, plan]);
-  const slots = slotsFor(plan);
+  const fields = useMemo(() => fieldsFor(STEPS[i], plan), [i, plan]);
 
   function set(key: string, v: string | string[]) {
     setAnswers((a) => ({ ...a, [key]: v }));
@@ -94,10 +83,13 @@ export function OnboardingWizard(props: Props) {
   }
 
   function submit() {
+    const missing = fields.filter((f) => f.required && !answerText(answers[f.key])).map((f) => f.key);
+    setErrors(missing);
+    if (missing.length) return;
     setServerMsg(null);
     start(async () => {
       if (preview) {
-        setDone(true);
+        router.push(`/onboarding?preview=1&plan=${plan}&stage=setup`);
         return;
       }
       const r = await submitOnboarding(answers);
@@ -110,27 +102,14 @@ export function OnboardingWizard(props: Props) {
     });
   }
 
-  if (done) {
-    return (
-      <Shell preview={preview} plan={plan}>
-        <div className="card p-8 text-center">
-          <CheckCircle2 className="mx-auto text-emerald-500" size={40} />
-          <h2 className="mt-3 text-xl font-bold text-ink">Preview finished</h2>
-          <p className="mt-1 text-sm text-ink/55">A client would now see the &quot;we&apos;re setting things up&quot; screen. Nothing was saved.</p>
-          <button className="btn-ghost mt-5 !py-2 text-sm" onClick={() => { setDone(false); setI(0); }}>Start again</button>
-        </div>
-      </Shell>
-    );
-  }
-
   return (
     <Shell preview={preview} plan={plan}>
       {i === 0 && !editing && (
         <div className="mb-6">
           <h1 className="text-3xl font-extrabold tracking-tight text-ink">Welcome to Reelty, {firstName}.</h1>
           <p className="mt-2 text-ink/60">
-            A few questions so every video and post sounds like you and speaks to your clients. About 10 minutes. Your answers save as you go,
-            so you can come back any time.
+            A few questions so every video and post sounds like you and speaks to your clients. About 5 minutes. Your answers save as you go,
+            so you can come back any time. After you submit, you&apos;ll upload your photo and videos.
           </p>
         </div>
       )}
@@ -161,64 +140,11 @@ export function OnboardingWizard(props: Props) {
         <h2 className="mt-1 text-xl font-bold text-ink">{step.title}</h2>
         <p className="mt-1 text-sm text-ink/55">{step.intro}</p>
 
-        {!isFiles && (
-          <div className="mt-6 grid gap-5 sm:grid-cols-2">
-            {fields.map((f) => (
-              <FieldInput key={f.key} f={f} value={answers[f.key]} onChange={(v) => set(f.key, v)} error={errors.includes(f.key)} timezones={timezones} />
-            ))}
-          </div>
-        )}
-
-        {isFiles && (
-          <div className="mt-6 space-y-4" id="files">
-            {slots.map((s) => {
-              const url = files[s.kind];
-              const Icon = s.kind === "voice-sample" ? Mic : s.kind.endsWith("clip") ? FileVideo : ImageIcon;
-              return (
-                <div key={s.kind} className="rounded-xl bg-ink/[0.02] p-4 ring-1 ring-ink/5 sm:p-5">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="flex min-w-0 flex-1 gap-3">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand"><Icon size={19} /></span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 font-semibold text-ink">
-                          {s.title}
-                          {s.required ? <span className="chip bg-ink/[0.05] text-ink/55">Required</span> : <span className="chip bg-ink/[0.04] text-ink/40">Can send later</span>}
-                          {url && <span className="chip bg-emerald-100 text-emerald-700"><Check size={12} /> Uploaded</span>}
-                        </div>
-                        <p className="mt-1 text-sm text-ink/60">{s.why}</p>
-                      </div>
-                    </div>
-                    {preview ? (
-                      <span className="btn-ghost !py-2 text-sm opacity-60">Upload (preview)</span>
-                    ) : (
-                      <FileUpload
-                        kind={s.kind}
-                        agentId={agentId}
-                        storageEnabled={storageEnabled}
-                        buttonLabel={url ? "Replace" : "Upload"}
-                        onDone={() => router.refresh()}
-                      />
-                    )}
-                  </div>
-                  {(s.guide || s.script) && (
-                    <details className="mt-3 rounded-lg bg-white p-4 text-sm ring-1 ring-ink/5" open={!url && s.kind === "twin-clip"}>
-                      <summary className="cursor-pointer font-semibold text-ink/80">How to record it</summary>
-                      {s.guide && (
-                        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-ink/65">
-                          {s.guide.map((g) => <li key={g}>{g}</li>)}
-                        </ul>
-                      )}
-                      {s.script && <p className="mt-3 rounded-lg bg-brand/5 p-3 text-ink/75">{s.script}</p>}
-                    </details>
-                  )}
-                </div>
-              );
-            })}
-            {!storageEnabled && !preview && (
-              <p className="text-xs text-ink/45">Demo mode: file storage isn&apos;t connected, so uploads are checked but not kept.</p>
-            )}
-          </div>
-        )}
+        <div className="mt-6 grid gap-5 sm:grid-cols-2">
+          {fields.map((f) => (
+            <FieldInput key={f.key} f={f} value={answers[f.key]} onChange={(v) => set(f.key, v)} error={errors.includes(f.key)} timezones={timezones} />
+          ))}
+        </div>
 
         {errors.length > 0 && <p className="mt-5 text-sm font-medium text-red-600">Please fill in the highlighted questions.</p>}
         {serverMsg && <p className="mt-5 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600">{serverMsg}</p>}
@@ -227,9 +153,9 @@ export function OnboardingWizard(props: Props) {
           <button type="button" onClick={() => setI((n) => Math.max(0, n - 1))} disabled={i === 0 || pending} className="btn-ghost !py-2 text-sm disabled:opacity-40">
             <ArrowLeft size={15} /> Back
           </button>
-          {isFiles ? (
+          {isLast ? (
             <button type="button" onClick={submit} disabled={pending} className="btn-primary !py-2.5 text-sm disabled:opacity-60">
-              {pending ? "Sending…" : editing ? "Save changes" : "Finish"} <Check size={15} />
+              {pending ? "Sending…" : editing ? "Save changes" : "Submit"} <Check size={15} />
             </button>
           ) : (
             <button type="button" onClick={next} disabled={pending} className="btn-primary !py-2.5 text-sm disabled:opacity-60">

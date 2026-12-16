@@ -1,13 +1,23 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { logoutAction } from "@/app/actions";
-import { CheckCircle2, Circle, Loader2 } from "lucide-react";
+import { UploadSlots, type FileState } from "@/components/onboarding/UploadSlots";
+import { CheckCircle2, Circle, Eye, Loader2 } from "lucide-react";
 
-// What a client sees between submitting the questionnaire and their dashboard
-// opening (we plan their first week and set up their posting account).
-export function SetupWaiting({ firstName, plan, stillNeeded }: { firstName: string; plan: string; stillNeeded: string[] }) {
+// What a client sees after submitting the questionnaire: their uploads (each
+// saved as soon as it's uploaded), and where their setup is at, until their
+// dashboard opens (we plan their first week and set up their posting account).
+export function SetupWaiting(props: {
+  agentId: string;
+  firstName: string;
+  plan: string;
+  files: FileState;
+  storageEnabled: boolean;
+  preview?: boolean;
+}) {
+  const { firstName, plan, files, preview = false } = props;
   const steps = [
-    { state: "done", title: "Your answers and files", detail: "Got them. Thank you." },
+    { state: "done", title: "Your answers", detail: "Got them. Thank you." },
     { state: "now", title: "Planning your first week", detail: "We're turning your answers into your first week of scripts and designs." },
     { state: "now", title: "Setting up your posting and leads account", detail: "This is where your posts are scheduled and your leads come in." },
     { state: "next", title: "Your dashboard opens", detail: "First thing there: connect your socials, and you're good to go." },
@@ -15,21 +25,37 @@ export function SetupWaiting({ firstName, plan, stillNeeded }: { firstName: stri
 
   return (
     <main className="min-h-screen bg-ink/[0.02]">
-      <div className="mx-auto max-w-2xl px-6 py-10">
+      {preview && (
+        <div className="flex flex-wrap items-center justify-center gap-3 bg-ink px-4 py-2 text-xs text-white">
+          <Eye size={14} /> Preview as a {plan} client, after they submit. Nothing is saved.
+          <Link href={`/onboarding?preview=1&plan=${plan}`} className="rounded-full bg-white/10 px-2 py-0.5">Back to the questions</Link>
+        </div>
+      )}
+      <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="flex items-center justify-between">
           <Logo />
-          <form action={logoutAction}>
-            <button className="text-sm font-semibold text-ink/50 hover:text-ink">Log out</button>
-          </form>
+          {!preview && (
+            <form action={logoutAction}>
+              <button className="text-sm font-semibold text-ink/50 hover:text-ink">Log out</button>
+            </form>
+          )}
         </div>
 
         <h1 className="mt-10 text-3xl font-extrabold tracking-tight text-ink">You&apos;re in, {firstName}.</h1>
         <p className="mt-2 text-ink/60">
-          We&apos;re getting your {plan} account ready. There&apos;s nothing you need to do right now. We&apos;ll let you know as soon as your
-          dashboard is open.
+          We&apos;re getting your {plan} account ready. While we do, add your photo, logo and videos below. Each file saves as soon as it
+          uploads, so you can do some now and come back for the rest.
         </p>
 
-        <ol className="card mt-8 space-y-5 p-7">
+        <section id="files" className="card mt-8 scroll-mt-6 p-5 sm:p-7">
+          <h2 className="text-xl font-bold text-ink">Your face and brand</h2>
+          <p className="mt-1 text-sm text-ink/55">This is what makes the content yours.</p>
+          <div className="mt-5">
+            <UploadSlots agentId={props.agentId} plan={plan} files={files} storageEnabled={props.storageEnabled} preview={preview} />
+          </div>
+        </section>
+
+        <ol className="card mt-6 space-y-5 p-5 sm:p-7">
           {steps.map((s) => (
             <li key={s.title} className="flex gap-3">
               {s.state === "done" ? (
@@ -47,25 +73,14 @@ export function SetupWaiting({ firstName, plan, stillNeeded }: { firstName: stri
           ))}
         </ol>
 
-        {stillNeeded.length > 0 && (
-          <div className="card mt-6 border-l-4 border-amber-400 p-6">
-            <div className="font-semibold text-ink">Still to send</div>
-            <p className="mt-1 text-sm text-ink/60">
-              {stillNeeded.join(", ")}. We can start without {stillNeeded.length > 1 ? "them" : "it"}, but the content that needs{" "}
-              {stillNeeded.length > 1 ? "them" : "it"} starts once {stillNeeded.length > 1 ? "they're" : "it's"} in.
-            </p>
-            <Link href="/onboarding?edit=1#files" className="btn-primary mt-4 !py-2 text-sm">
-              Upload now
+        {!preview && (
+          <p className="mt-6 text-center text-sm text-ink/50">
+            Want to change an answer?{" "}
+            <Link href="/onboarding?edit=1" className="font-semibold text-brand">
+              Edit my answers
             </Link>
-          </div>
+          </p>
         )}
-
-        <p className="mt-6 text-center text-sm text-ink/50">
-          Want to change an answer?{" "}
-          <Link href="/onboarding?edit=1" className="font-semibold text-brand">
-            Edit my answers
-          </Link>
-        </p>
       </div>
     </main>
   );
