@@ -18,6 +18,7 @@ export type ClientRow = {
   niche: string;
   contentCount: number;
   createdAt: string;
+  onboardingStage: string;
 };
 
 type AgentWithCount = {
@@ -31,6 +32,7 @@ type AgentWithCount = {
   brokerage: string;
   niche: string;
   createdAt: Date;
+  onboardingStage: string;
   _count: { content: number };
 };
 
@@ -48,6 +50,7 @@ function toRow(a: AgentWithCount): ClientRow {
     niche: a.niche,
     contentCount: a._count.content,
     createdAt: a.createdAt.toISOString(),
+    onboardingStage: a.onboardingStage,
   };
 }
 
@@ -96,6 +99,10 @@ export async function getClientDetail(id: string) {
     ...toRow(a as unknown as AgentWithCount),
     approveBeforePosting: a.approveBeforePosting,
     twinClipUrl: a.twinClipUrl,
+    consentClipUrl: a.consentClipUrl,
+    voiceSampleUrl: a.voiceSampleUrl,
+    onboarding: a.onboarding,
+    onboardingSubmittedAt: a.onboardingSubmittedAt ? a.onboardingSubmittedAt.toISOString() : null,
     logoUrl: a.logoUrl,
     headshotUrl: a.headshotUrl,
     socials: a.socials.map((s) => ({ platform: s.platform, handle: s.handle, connected: s.connected })),

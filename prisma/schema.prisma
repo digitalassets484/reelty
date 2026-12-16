@@ -35,6 +35,12 @@ model Agent {
   creditsRollover      Int             @default(0) // unused weekly credits carried forward
   creditsBorrowed      Int             @default(0) // drawn from next week's credits (agent-approved)
   aiRepliesOptIn       Boolean         @default(false) // Pro only: AI answers DMs/comments
+  // Paid-client onboarding (lib/onboarding.ts). Existing accounts stay "live".
+  onboardingStage       String          @default("live") // questionnaire | setup | live
+  onboarding            Json? // questionnaire answers
+  onboardingSubmittedAt DateTime?
+  consentClipUrl        String? // HeyGen avatar consent video (Vercel Blob)
+  voiceSampleUrl        String? // Starter: voice recording for voice-over videos (Vercel Blob)
   createdAt            DateTime        @default(now())
   socials              SocialAccount[]
   content              ContentItem[]

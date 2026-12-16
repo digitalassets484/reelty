@@ -177,7 +177,7 @@ export default function SettingsPage() {
         </section>
 
         {/* Socials */}
-        <section className="card p-7">
+        <section id="socials" className="card scroll-mt-6 p-7">
           <h2 className="font-bold text-ink">Connected socials</h2>
           <p className="mt-1 text-sm text-ink/55">Managed in your GHL sub-account. Posts route here automatically.</p>
           <div className="mt-5 space-y-2.5">

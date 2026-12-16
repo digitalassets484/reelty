@@ -11,6 +11,10 @@ export interface ScriptRequest {
   brokerage: string;
   agentName: string;
   inputs: Record<string, string>;
+  /** "City, Province/State" for the agent. */
+  area?: string;
+  /** Plain-text brief from the client's onboarding questionnaire (lib/onboarding.ts). */
+  clientBrief?: string;
 }
 
 export interface ScriptResult {

@@ -59,11 +59,16 @@ export async function saveUpload(kind: UploadKind, url: string | null): Promise<
   const data =
     kind === "twin-clip"
       ? { twinClipUrl: url, twinStatus: "training" }
-      : kind === "headshot"
-        ? { headshotUrl: url }
-        : { logoUrl: url };
+      : kind === "consent-clip"
+        ? { consentClipUrl: url }
+        : kind === "voice-sample"
+          ? { voiceSampleUrl: url }
+          : kind === "headshot"
+            ? { headshotUrl: url }
+            : { logoUrl: url };
   await prisma.agent.update({ where: { id: agentId }, data });
   revalidatePath("/dashboard", "layout");
+  revalidatePath("/onboarding");
   revalidatePath(`/admin/clients/${agentId}`);
   return { ok: true };
 }

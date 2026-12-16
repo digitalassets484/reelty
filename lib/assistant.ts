@@ -8,6 +8,7 @@ import { MockClaude } from "./integrations/claude";
 import { assistantText } from "./integrations/assistant";
 import { CONTENT_TYPES, creditsFor, planDef, canOrder, type ContentTypeKey } from "./plans";
 import { nextLock, safeZone, zonedParts } from "./zone";
+import { clientBrief } from "./onboarding";
 
 // ── Credits ────────────────────────────────────────────────────────────────
 
@@ -93,7 +94,14 @@ function designOptions(lock: Date, agent: Agent) {
 const SCRIPT_TIMEOUT_MS = 7000;
 
 async function writeScript(agent: Agent, videoType: string, inputs: Record<string, string>) {
-  const req = { videoType, brokerage: agent.brokerage || "your brokerage", agentName: agent.name, inputs };
+  const req = {
+    videoType,
+    brokerage: agent.brokerage || "your brokerage",
+    agentName: agent.name,
+    inputs,
+    area: `${agent.city}, ${agent.country === "US" ? "USA" : "Canada"}`,
+    clientBrief: clientBrief(agent.onboarding) || undefined,
+  };
   try {
     // A slow AI call must never hold up the agent's page: fall back after 7s.
     return await Promise.race([
@@ -266,7 +274,7 @@ function vaSystem(agent: Agent) {
   return `You are Reelty, a virtual assistant for real estate agent ${agent.name} (${agent.brokerage || "brokerage not set"}) in ${agent.city}, ${agent.country === "US" ? "USA" : "Canada"}. Niche: ${agent.niche}.
 Plan: ${plan.key}, ${plan.weeklyCredits} credits a week. Each week we make: ${plan.mandatory.map((t) => CONTENT_TYPES[t].label).join(", ")}.
 Weekly cycle: scripts out Thursday/Friday, the agent reviews until Sunday 9pm their time, we produce overnight, Monday they approve posts.
-Answer in plain, friendly sentences, short. No markdown headings. Never invent market numbers: say where the number would come from (the local board) instead.`;
+Answer in plain, friendly sentences, short. No markdown headings. Never invent market numbers: say where the number would come from (the local board) instead.${clientBrief(agent.onboarding) ? `\nAbout the agent (from their onboarding):\n${clientBrief(agent.onboarding)}` : ""}`;
 }
 
 const CANNED: [RegExp, (a: Agent) => string][] = [
@@ -330,6 +338,8 @@ export function needsYou(input: {
 }): NeedsYou[] {
   const { agent, items, readyPosts, newLeads, connectedSocials, lockLabel } = input;
   const out: NeedsYou[] = [];
+  // Connecting socials is the first thing a newly opened dashboard asks for.
+  if (connectedSocials === 0) out.push({ id: "socials", title: "Connect your socials", detail: "So approved posts go out automatically.", href: "/dashboard/settings#socials", urgent: true });
   const toReview = items.filter((i) => i.status === "review" && i.contentType !== "marketing");
   const toPick = items.filter((i) => i.contentType === "marketing" && i.choice === null && i.status === "review");
   const needsInput = items.filter((i) => i.status === "needs_input");
@@ -349,7 +359,6 @@ export function needsYou(input: {
   }
   if (newLeads > 0) out.push({ id: "leads", title: `${newLeads} new lead${newLeads > 1 ? "s" : ""}`, detail: "People who asked for info. A quick personal reply wins them.", href: "/dashboard/leads", urgent: true });
   if (planDef(agent.plan).avatar && agent.twinStatus === "none") out.push({ id: "twin", title: "Record your avatar clip", detail: "A short clip of you talking becomes your digital twin.", href: "/dashboard/settings" });
-  if (connectedSocials === 0) out.push({ id: "socials", title: "Connect your socials", detail: "So approved posts go out automatically.", href: "/dashboard/settings" });
   if (!agent.logoUrl) out.push({ id: "logo", title: "Upload your logo", detail: "It goes on every design and video.", href: "/dashboard/settings" });
   return out;
 }
