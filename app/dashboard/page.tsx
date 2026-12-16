@@ -17,7 +17,8 @@ const STEPS: { key: Stage; title: string; when: string }[] = [
 ];
 
 export default function TodayPage() {
-  const { agent, week, needsYou, credits, activity, content, plan } = useDashboard();
+  const { agent, week, needsYou, credits, activity, content, plan, socials } = useDashboard();
+  const noSocials = !socials.some((s) => s.connected);
   const first = agent.name.split(" ")[0];
   const reviewLeft = week.items.filter((i) => i.status === "review" || i.status === "needs_input").length;
   const posted = content.filter((c) => c.status === "posted");
@@ -34,6 +35,23 @@ export default function TodayPage() {
     <>
       <Topbar title={`Hi ${first}`} subtitle="Your assistant's daily briefing." />
       <div className="space-y-6 p-6">
+        {/* First thing after the dashboard opens: connect socials. */}
+        {noSocials && (
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-brand p-6 text-white shadow-glow">
+            <div>
+              <h2 className="text-lg font-extrabold">Connect your socials and you&apos;re good to go</h2>
+              <p className="mt-1 text-sm text-white/80">
+                {socials.length > 0
+                  ? `We have ${socials.map((s) => s.handle).filter(Boolean).slice(0, 3).join(", ")}. Connect them so approved posts go out on schedule.`
+                  : "Connect Instagram, Facebook, TikTok and the rest so approved posts go out on schedule."}
+              </p>
+            </div>
+            <Link href="/dashboard/settings#socials" className="btn-dark !py-2.5 text-sm">
+              Connect socials <ArrowRight size={15} />
+            </Link>
+          </section>
+        )}
+
         {/* Briefing */}
         <section className="relative overflow-hidden rounded-2xl bg-ink p-6 text-white grid-bg">
           <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-brand/30 blur-3xl" />

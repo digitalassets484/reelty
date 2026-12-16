@@ -1,14 +1,24 @@
-// Rules for files agents upload (avatar training clip, logo).
+// Rules for files agents upload (avatar training + consent clips, voice sample, logo, headshot).
 // Shared by the upload token route and the server action that records the result,
 // so the browser can't save a file kind, type or location we didn't allow.
 
-export type UploadKind = "twin-clip" | "logo" | "headshot";
+export type UploadKind = "twin-clip" | "consent-clip" | "voice-sample" | "logo" | "headshot";
 
 export const UPLOAD_RULES: Record<UploadKind, { contentTypes: string[]; maxBytes: number; label: string }> = {
   "twin-clip": {
     contentTypes: ["video/mp4", "video/quicktime", "video/webm"],
-    maxBytes: 500 * 1024 * 1024, // 500 MB: a few minutes of 1080p/4K phone footage
-    label: "training clip",
+    maxBytes: 2 * 1024 * 1024 * 1024, // 2 GB: 1-2 minutes of 4K phone footage
+    label: "training video",
+  },
+  "consent-clip": {
+    contentTypes: ["video/mp4", "video/quicktime", "video/webm"],
+    maxBytes: 500 * 1024 * 1024, // under 30 seconds
+    label: "consent video",
+  },
+  "voice-sample": {
+    contentTypes: ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/wav", "audio/x-wav", "audio/webm", "audio/aac", "video/mp4", "video/quicktime"],
+    maxBytes: 200 * 1024 * 1024,
+    label: "voice recording",
   },
   logo: {
     contentTypes: ["image/png", "image/jpeg", "image/webp", "image/svg+xml"],
@@ -23,7 +33,7 @@ export const UPLOAD_RULES: Record<UploadKind, { contentTypes: string[]; maxBytes
 };
 
 export function isUploadKind(v: unknown): v is UploadKind {
-  return v === "twin-clip" || v === "logo" || v === "headshot";
+  return typeof v === "string" && Object.prototype.hasOwnProperty.call(UPLOAD_RULES, v);
 }
 
 /** Every agent's files live under their own folder in the blob store. */

@@ -18,7 +18,10 @@ export default async function AdminOverview() {
     <>
       <header className="border-b border-ink/5 bg-white px-6 py-5">
         <h1 className="text-xl font-extrabold tracking-tight text-ink">Owner overview</h1>
-        <p className="mt-0.5 text-sm text-ink/50">Your whole book of business at a glance.</p>
+        <p className="mt-0.5 text-sm text-ink/50">
+          Your whole book of business at a glance.{" "}
+          <a href="/onboarding?preview=1&plan=Growth" className="font-semibold text-brand">Preview the client questionnaire</a>
+        </p>
       </header>
 
       <div className="space-y-6 p-6">
