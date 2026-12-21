@@ -102,14 +102,14 @@ export default function Home() {
           {/* phone fan */}
           <div className="relative mx-auto h-[330px] w-full max-w-[440px] sm:h-[480px]">
             <Phone
-              src="/samples/just-listed.jpg"
-              alt="Just listed post sample"
+              src="/samples/marketing.jpg"
+              alt="Marketing design sample"
               w={640}
               h={800}
               className="left-0 top-10 w-[46%] -rotate-6"
             />
             <Phone
-              src="/samples/v-market-update.jpg"
+              src="/samples/n-market.jpg"
               alt="Market update avatar video sample"
               w={480}
               h={854}
@@ -212,7 +212,7 @@ export default function Home() {
           <SectionHead
             eyebrow="Real samples"
             title="This is what lands in your feed"
-            sub="Made with Reelty for a Calgary realtor. Yours carry your face, name, brokerage and colours."
+            sub="Made with Reelty for working realtors. Yours carry your face, name, brokerage and colours."
           />
           <div className={`mt-12 ${SAMPLE_ROW}`}>
             {VIDEO_SAMPLES.map((s) => (
@@ -460,11 +460,11 @@ const SAMPLE_ROW =
   "-mx-5 flex snap-x scroll-pl-5 gap-4 overflow-x-auto px-5 pb-2 sm:-mx-6 sm:scroll-pl-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0";
 
 const VIDEO_SAMPLES = [
-  { src: "/samples/v-market-update.jpg", label: "Market update" },
-  { src: "/samples/v-breaking-news.jpg", label: "Breaking news" },
-  { src: "/samples/v-data-reel.jpg", label: "Data reel" },
-  { src: "/samples/v-tour.jpg", label: "Property tour" },
-  { src: "/samples/v-new-listing.jpg", label: "New listing" },
+  { src: "/samples/n-market.jpg", label: "Market update" },
+  { src: "/samples/n-niche.jpg", label: "Niche video" },
+  { src: "/samples/n-news.jpg", label: "Breaking news" },
+  { src: "/samples/n-tour.jpg", label: "Listing tour" },
+  { src: "/samples/n-voiceover.jpg", label: "Voice-over video" },
 ];
 
 const PICTURE_SAMPLES = [
