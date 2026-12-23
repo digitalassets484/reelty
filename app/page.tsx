@@ -16,9 +16,6 @@ import {
   MapPin,
   Mic,
   RefreshCcw,
-  Home as HomeIcon,
-  Landmark,
-  HardHat,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { HomeVideos, type HomeVideo } from "@/components/HomeVideos";
@@ -132,19 +129,10 @@ export default function Home() {
         <section className="pb-16">
           <div className="mx-auto max-w-4xl px-5 sm:px-6">
             <HomeVideos videos={HOME_VIDEOS} />
-            <p className="mt-3 text-center text-sm text-ink/50">See how Reelty works in about a minute and a half.</p>
+            <p className="mt-3 text-center text-sm text-ink/50">See how Reelty works in about a minute.</p>
           </div>
         </section>
       )}
-
-      {/* WHO IT'S FOR */}
-      <section className="border-y border-ink/5 bg-ink/[0.015]">
-        <div className="mx-auto grid max-w-6xl gap-4 px-5 py-8 sm:grid-cols-3 sm:px-6">
-          <Audience icon={HomeIcon} title="Realtors" note="Available now" live />
-          <Audience icon={Landmark} title="Mortgage brokers" note="Early access" />
-          <Audience icon={HardHat} title="Home builders" note="Early access" />
-        </div>
-      </section>
 
       {/* YOUR WEEK */}
       <section id="week" className="py-20">
@@ -535,29 +523,6 @@ function Feature({ icon: Icon, title, text }: { icon: React.ElementType; title: 
   );
 }
 
-function Audience({
-  icon: Icon,
-  title,
-  note,
-  live,
-}: {
-  icon: React.ElementType;
-  title: string;
-  note: string;
-  live?: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-3 rounded-xl bg-white p-4 ring-1 ring-ink/5">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand">
-        <Icon size={18} />
-      </span>
-      <div>
-        <div className="font-bold text-ink">{title}</div>
-        <div className={`text-xs font-semibold ${live ? "text-accent-dark" : "text-ink/45"}`}>{note}</div>
-      </div>
-    </div>
-  );
-}
 
 function Phone({
   src,
