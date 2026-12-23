@@ -15,7 +15,7 @@ export function AdminSidebar({ ownerName }: { ownerName: string }) {
   const path = usePathname();
   return (
     <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-white/5 bg-ink px-4 py-5 text-white md:flex">
-      <div className="flex items-center justify-between px-2">
+      <div className="flex flex-col items-start gap-3 px-2">
         <Logo dark />
         <span className="chip bg-accent/15 text-accent">
           <ShieldCheck size={12} /> Owner
