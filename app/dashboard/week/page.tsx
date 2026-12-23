@@ -99,7 +99,7 @@ export default function WeekPage() {
               <Zap size={13} /> {Math.max(0, credits.available)} free
             </span>
           </div>
-          <p className="mt-1 text-sm text-ink/55">Paid from this week&apos;s spare credits. Want something specific? Ask Reelty in your own words.</p>
+          <p className="mt-1 text-sm text-ink/55">Paid from this week&apos;s spare credits. Want something specific? Ask ContentDouble in your own words.</p>
 
           {borrow && (
             <div className="mt-4 flex flex-col gap-3 rounded-xl bg-amber-50 p-4 sm:flex-row sm:items-center">

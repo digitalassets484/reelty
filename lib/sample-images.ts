@@ -1,6 +1,6 @@
 // Sample images shown wherever we don't have the agent's real content yet
 // (design picks, picture-post templates, Library items still in production).
-// They come from our own Reelty sample set in /public/samples. Replace a file,
+// They come from our own ContentDouble sample set in /public/samples. Replace a file,
 // or point a key at a new one, when better samples exist: every screen updates.
 
 const S = (name: string) => `/samples/${name}.jpg`;

@@ -11,7 +11,7 @@ export type ParsedListing = {
 export async function parseListing(url: string): Promise<ParsedListing> {
   try {
     const res = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; ReeltyBot/1.0)" },
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; ContentDoubleBot/1.0)" },
       redirect: "follow",
     });
     if (!res.ok) return {};

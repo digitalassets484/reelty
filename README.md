@@ -1,4 +1,4 @@
-# Reelty — Project Alpha (Phase 1 prototype)
+# ContentDouble — Project Alpha (Phase 1 prototype)
 
 Clickable front-end sample for the real-estate content SaaS. Backend is **mocked**;
 real HeyGen / Placid / GHL / Claude wiring comes in Phase 2.

@@ -29,7 +29,7 @@ const GROUPS: { title?: string; items: NavItem[] }[] = [
     items: [
       { href: "/dashboard", label: "Today", icon: Sun, badge: "needs" },
       { href: "/dashboard/week", label: "This week", icon: ListChecks, badge: "week" },
-      { href: "/dashboard/assistant", label: "Ask Reelty", icon: MessageCircle },
+      { href: "/dashboard/assistant", label: "Ask ContentDouble", icon: MessageCircle },
       { href: "/dashboard/leads", label: "Leads", icon: Users, badge: "leads" },
     ],
   },

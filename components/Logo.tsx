@@ -24,7 +24,7 @@ export function Logo({
           dark ? "text-white" : "text-ink"
         }`}
       >
-        Reelty
+        ContentDouble
       </span>
     </Link>
   );

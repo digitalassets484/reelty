@@ -84,7 +84,7 @@ export function AuthScreen({ mode, plan }: { mode: "login" | "signup"; plan?: st
             “Drop in an address. Get a finished, scheduled video of yourself before your coffee’s cold.”
           </blockquote>
           <p className="mt-6 text-sm text-white/60">
-            Reelty writes the script, films your avatar, designs the post, and schedules everything —
+            ContentDouble writes the script, films your avatar, designs the post, and schedules everything —
             all behind one dashboard.
           </p>
         </div>

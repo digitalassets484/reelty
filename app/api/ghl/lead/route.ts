@@ -6,11 +6,13 @@ export const runtime = "nodejs";
 
 // GHL workflow webhook: a keyword comment or DM came in (and GHL already sent
 // the auto-reply). Adds the lead to the agent's Leads inbox.
-// Auth: header "x-reelty-secret" must equal GHL_WEBHOOK_SECRET.
+// Auth: header "x-contentdouble-secret" must equal GHL_WEBHOOK_SECRET.
+// The old "x-reelty-secret" header still works for GHL workflows set up before the rename.
 // Body: { agentEmail, name, handle?, platform?, source?: "comment"|"dm", keyword?, message, replied?: "auto"|"ai" }
 export async function POST(req: Request) {
   const secret = process.env.GHL_WEBHOOK_SECRET;
-  if (!secret || req.headers.get("x-reelty-secret") !== secret) {
+  const sent = req.headers.get("x-contentdouble-secret") ?? req.headers.get("x-reelty-secret");
+  if (!secret || sent !== secret) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   let body: Record<string, unknown>;

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Reelty — Listing in. Post out.",
+  title: "ContentDouble — Listing in. Post out.",
   description:
     "Done-for-you social content for real estate agents. AI avatar videos, branded picture posts, auto-scheduled — all from one dashboard.",
 };

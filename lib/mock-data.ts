@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-// Mock data for the Reelty prototype.
+// Mock data for the ContentDouble prototype.
 // In Phase 2 this is replaced by the database + real integrations.
 // ─────────────────────────────────────────────────────────────
 

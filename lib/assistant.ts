@@ -271,7 +271,7 @@ export function interpret(prompt: string, plan: string): Interpretation {
 
 function vaSystem(agent: Agent) {
   const plan = planDef(agent.plan);
-  return `You are Reelty, a virtual assistant for real estate agent ${agent.name} (${agent.brokerage || "brokerage not set"}) in ${agent.city}, ${agent.country === "US" ? "USA" : "Canada"}. Niche: ${agent.niche}.
+  return `You are ContentDouble, a virtual assistant for real estate agent ${agent.name} (${agent.brokerage || "brokerage not set"}) in ${agent.city}, ${agent.country === "US" ? "USA" : "Canada"}. Niche: ${agent.niche}.
 Plan: ${plan.key}, ${plan.weeklyCredits} credits a week. Each week we make: ${plan.mandatory.map((t) => CONTENT_TYPES[t].label).join(", ")}.
 Weekly cycle: scripts out Thursday/Friday, the agent reviews until Sunday 9pm their time, we produce overnight, Monday they approve posts.
 Answer in plain, friendly sentences, short. No markdown headings. Never invent market numbers: say where the number would come from (the local board) instead.${clientBrief(agent.onboarding) ? `\nAbout the agent (from their onboarding):\n${clientBrief(agent.onboarding)}` : ""}`;
@@ -299,7 +299,7 @@ export async function answerQuestion(agent: Agent, prompt: string): Promise<stri
   const hit = CANNED.find(([re]) => re.test(p));
   return hit
     ? hit[1](agent)
-    : "Good question. I've passed it to the Reelty team and they'll get back to you within a business day. Meanwhile, I can make videos, picture posts, edit your footage, or prep a CMA: just ask.";
+    : "Good question. I've passed it to the ContentDouble team and they'll get back to you within a business day. Meanwhile, I can make videos, picture posts, edit your footage, or prep a CMA: just ask.";
 }
 
 export async function cmaOutline(agent: Agent, prompt: string): Promise<string> {
@@ -319,7 +319,7 @@ export async function cmaOutline(agent: Agent, prompt: string): Promise<string> 
     "1. Comparables: pull 3 to 6 sales from the last 90 days within 1 km, same property type, ±15% size, ±10 years built. Add 2 to 3 active and 1 to 2 expired listings as context.",
     "2. Adjust for size, bedrooms and baths, garage, basement finish, lot and condition.",
     "3. Price range: adjusted sold comps set the range; actives show the competition; expireds show the ceiling.",
-    "4. Presentation outline: (1) About you and your results, (2) The market right now from your local board, (3) The comps and adjustments, (4) Recommended price range, (5) Your marketing plan: Reelty videos, tours, socials, (6) Next steps and timeline.",
+    "4. Presentation outline: (1) About you and your results, (2) The market right now from your local board, (3) The comps and adjustments, (4) Recommended price range, (5) Your marketing plan: ContentDouble videos, tours, socials, (6) Next steps and timeline.",
     "Send me the address and I'll draft the slides' wording.",
   ].join("\n");
 }

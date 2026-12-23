@@ -23,7 +23,7 @@ export default function AssistantPage() {
 
   return (
     <>
-      <Topbar title="Ask Reelty" subtitle="Tell me what you need in your own words. I'll price it in credits and get it done." />
+      <Topbar title="Ask ContentDouble" subtitle="Tell me what you need in your own words. I'll price it in credits and get it done." />
       <div className="mx-auto w-full max-w-3xl space-y-6 p-6">
         <div className="card p-5">
           <AskBar autoFocus />

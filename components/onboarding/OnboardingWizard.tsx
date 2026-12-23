@@ -106,7 +106,7 @@ export function OnboardingWizard(props: Props) {
     <Shell preview={preview} plan={plan}>
       {i === 0 && !editing && (
         <div className="mb-6">
-          <h1 className="text-3xl font-extrabold tracking-tight text-ink">Welcome to Reelty, {firstName}.</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight text-ink">Welcome to ContentDouble, {firstName}.</h1>
           <p className="mt-2 text-ink/60">
             A few questions so every video and post sounds like you and speaks to your clients. About 5 minutes. Your answers save as you go,
             so you can come back any time. After you submit, you&apos;ll upload your photo and videos.

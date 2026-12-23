@@ -1,4 +1,4 @@
-// Reelty data model. SQLite for dev; switch provider to "postgresql" for prod.
+// ContentDouble data model. SQLite for dev; switch provider to "postgresql" for prod.
 generator client {
   provider = "prisma-client-js"
 }
