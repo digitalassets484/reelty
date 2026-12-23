@@ -36,9 +36,9 @@ const HOME_VIDEOS: HomeVideo[] = (process.env.NEXT_PUBLIC_HOME_VIDEO_URLS || pro
   .map((src, n) => ({ src, title: HOME_VIDEO_TITLES[n] ?? `Video ${n + 1}`, poster: HOME_VIDEO_POSTER }));
 
 export const metadata = {
-  title: "Reelty · Done-for-you social content for realtors",
+  title: "ContentDouble · Done-for-you social content for realtors",
   description:
-    "Every week Reelty writes, films and designs your social posts: local updates, listing tours, breaking news and branded designs. You approve, we post.",
+    "Every week ContentDouble writes, films and designs your social posts: local updates, listing tours, breaking news and branded designs. You approve, we post.",
 };
 
 export default function Home() {
@@ -78,7 +78,7 @@ export default function Home() {
               <span className="block text-brand">Posted every week.</span>
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-lg text-ink/60 lg:mx-0">
-              Every week Reelty writes, films and designs your posts: local updates, listing tours,
+              Every week ContentDouble writes, films and designs your posts: local updates, listing tours,
               breaking news and branded designs. All in your name, with your details. You approve,
               and it posts to your socials.
             </p>
@@ -132,7 +132,7 @@ export default function Home() {
         <section className="pb-16">
           <div className="mx-auto max-w-4xl px-5 sm:px-6">
             <HomeVideos videos={HOME_VIDEOS} />
-            <p className="mt-3 text-center text-sm text-ink/50">See how Reelty works in about a minute and a half.</p>
+            <p className="mt-3 text-center text-sm text-ink/50">See how ContentDouble works in about a minute and a half.</p>
           </div>
         </section>
       )}
@@ -151,7 +151,7 @@ export default function Home() {
         <div className="mx-auto max-w-6xl px-5 sm:px-6">
           <SectionHead
             eyebrow="How it works"
-            title="Your week with Reelty"
+            title="Your week with ContentDouble"
             sub="Set up once. After that, a few minutes of approving is all it takes."
           />
           <div className="mt-12 grid gap-5 md:grid-cols-4">
@@ -212,7 +212,7 @@ export default function Home() {
           <SectionHead
             eyebrow="Real samples"
             title="This is what lands in your feed"
-            sub="Made with Reelty for working realtors. Yours carry your face, name, brokerage and colours."
+            sub="Made with ContentDouble for working realtors. Yours carry your face, name, brokerage and colours."
           />
           <div className={`mt-12 ${SAMPLE_ROW}`}>
             {VIDEO_SAMPLES.map((s) => (
@@ -276,7 +276,7 @@ export default function Home() {
           <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
             <Feature icon={ListChecks} title="Today" text="What needs you right now, in one short list. Usually nothing." />
             <Feature icon={CalendarClock} title="This week" text="Your plan, credits and every piece, from script to posted." />
-            <Feature icon={Sparkles} title="Ask Reelty" text="Ask for a post, a script, a CMA outline or a listing presentation plan." />
+            <Feature icon={Sparkles} title="Ask ContentDouble" text="Ask for a post, a script, a CMA outline or a listing presentation plan." />
             <Feature icon={Users} title="Leads" text="People who comment or message a keyword get an instant reply and land here." />
           </div>
 
@@ -409,7 +409,7 @@ export default function Home() {
             <a href="#faq" className="hover:text-ink">FAQ</a>
             <Link href="/login" className="hover:text-ink">Log in</Link>
           </nav>
-          <p className="text-xs text-ink/40">© {new Date().getFullYear()} Reelty</p>
+          <p className="text-xs text-ink/40">© {new Date().getFullYear()} ContentDouble</p>
         </div>
       </footer>
     </main>
@@ -509,7 +509,7 @@ const FAQ = [
   },
   {
     q: "Do I need Canva, a video editor or a scheduler?",
-    a: "No. Everything happens in Reelty: designs, videos and posting. You never see the tools behind it.",
+    a: "No. Everything happens in ContentDouble: designs, videos and posting. You never see the tools behind it.",
   },
 ];
 
