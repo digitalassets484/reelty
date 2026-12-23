@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -17,8 +16,11 @@ import {
   Mic,
   RefreshCcw,
 } from "lucide-react";
-import { Logo } from "@/components/Logo";
 import { HomeVideos, type HomeVideo } from "@/components/HomeVideos";
+import { PROOF_POSTS, ProofPosts } from "@/components/marketing/ProofPosts";
+import { SiteFooter } from "@/components/marketing/SiteFooter";
+import { SiteHeader } from "@/components/marketing/SiteHeader";
+import { Feature, Phone, Sample, SAMPLE_ROW, SectionHead } from "@/components/marketing/ui";
 import { PLAN_DEFS, type PlanKey } from "@/lib/plans";
 
 // Comma-separated video URLs, in the order they rotate (hooks A, B, C).
@@ -40,27 +42,8 @@ export const metadata = {
 
 export default function Home() {
   return (
-    <main className="min-h-screen overflow-x-hidden bg-white">
-      {/* NAV */}
-      <header className="sticky top-0 z-40 border-b border-ink/5 bg-white/85 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-6">
-          <Logo />
-          <nav className="hidden items-center gap-8 text-sm font-medium text-ink/70 md:flex">
-            <a href="#week" className="hover:text-ink">How it works</a>
-            <a href="#samples" className="hover:text-ink">Samples</a>
-            <a href="#pricing" className="hover:text-ink">Pricing</a>
-            <a href="#faq" className="hover:text-ink">FAQ</a>
-          </nav>
-          <div className="flex items-center gap-3">
-            <Link href="/login" className="text-sm font-semibold text-ink/70 hover:text-ink">
-              Log in
-            </Link>
-            <Link href="/signup" className="btn-primary !px-4 !py-2.5 text-sm">
-              Get started
-            </Link>
-          </div>
-        </div>
-      </header>
+    <main className="min-h-screen overflow-x-clip bg-white">
+      <SiteHeader active="realtors" />
 
       {/* HERO */}
       <section className="relative">
@@ -223,33 +206,7 @@ export default function Home() {
             title="Real posts. Real numbers."
             sub="A few posts our team made for two working realtors. Counts are from Instagram, December 2026."
           />
-          <div className="-mx-5 mt-12 flex snap-x scroll-pl-5 gap-4 overflow-x-auto px-5 pb-2 sm:-mx-6 sm:scroll-pl-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-6 lg:overflow-visible lg:px-0">
-            {PROOF_POSTS.map((p) => (
-              <a
-                key={p.code}
-                href={`https://www.instagram.com/${p.kind}/${p.code}/`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group w-[44vw] max-w-[200px] shrink-0 snap-start lg:w-auto lg:max-w-none"
-              >
-                <div className="relative aspect-[9/16] overflow-hidden rounded-2xl bg-ink shadow-sm ring-1 ring-ink/10 transition group-hover:-translate-y-1 group-hover:shadow-lg">
-                  <Image
-                    src={`/proof/${p.code}.jpg`}
-                    alt={`${p.type} post by @${p.acct}`}
-                    fill
-                    sizes="(min-width: 1024px) 180px, 44vw"
-                    className={p.kind === "p" ? "object-contain" : "object-cover object-top"}
-                  />
-                </div>
-                <div className="mt-3 text-center">
-                  <div className="text-2xl font-black tracking-tight text-ink">{p.stat}</div>
-                  <div className="text-xs font-semibold uppercase tracking-wide text-ink/60">{p.unit}</div>
-                  <div className="mt-2 inline-block rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold text-brand">{p.type}</div>
-                  <div className="mt-1 text-xs text-ink/50">@{p.acct}</div>
-                </div>
-              </a>
-            ))}
-          </div>
+          <ProofPosts posts={PROOF_POSTS} />
         </div>
       </section>
 
@@ -388,18 +345,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* FOOTER */}
-      <footer className="border-t border-ink/5 py-10">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 sm:flex-row sm:px-6">
-          <Logo />
-          <nav className="flex gap-6 text-sm text-ink/50">
-            <a href="#pricing" className="hover:text-ink">Pricing</a>
-            <a href="#faq" className="hover:text-ink">FAQ</a>
-            <Link href="/login" className="hover:text-ink">Log in</Link>
-          </nav>
-          <p className="text-xs text-ink/40">© {new Date().getFullYear()} Reelty</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }
@@ -443,10 +389,6 @@ const PRICING: { key: PlanKey; blurb: string; featured?: boolean; features: stri
   },
 ];
 
-// Swipe row on phones and tablets, a 5-up grid on desktop.
-const SAMPLE_ROW =
-  "-mx-5 flex snap-x scroll-pl-5 gap-4 overflow-x-auto px-5 pb-2 sm:-mx-6 sm:scroll-pl-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0";
-
 const VIDEO_SAMPLES = [
   { src: "/samples/n-market.jpg", label: "Market update" },
   { src: "/samples/n-niche.jpg", label: "Niche video" },
@@ -461,17 +403,6 @@ const PICTURE_SAMPLES = [
   { src: "/samples/open-house.jpg", label: "Open house" },
   { src: "/samples/marketing.jpg", label: "Marketing design" },
   { src: "/samples/tip-quote.jpg", label: "Buyer tip" },
-];
-
-// Real posts our team made (Peter's @newbuildguy and @celestina.realtor). Counts read on Instagram, Dec 16 2026.
-// Never invent or round up these numbers; refresh them from Instagram when updating.
-const PROOF_POSTS = [
-  { code: "DeHbTKjzb3P", kind: "reel", stat: "444K", unit: "views", type: "Data reel", acct: "newbuildguy" },
-  { code: "DgcnL1QRDHI", kind: "reel", stat: "163K", unit: "views", type: "Local data", acct: "newbuildguy" },
-  { code: "DeZ2_o8TjRe", kind: "reel", stat: "22.7K", unit: "views", type: "Market update", acct: "newbuildguy" },
-  { code: "DfcdU0rxKdR", kind: "reel", stat: "8,230", unit: "views", type: "Home tour", acct: "celestina.realtor" },
-  { code: "DgaDOSqzAJs", kind: "p", stat: "2,172", unit: "likes · 332 comments", type: "Breaking news", acct: "newbuildguy" },
-  { code: "DZcskJpT16L", kind: "reel", stat: "1,704", unit: "views", type: "Local news video", acct: "newbuildguy" },
 ];
 
 const FAQ = [
@@ -500,80 +431,3 @@ const FAQ = [
     a: "No. Everything happens in Reelty: designs, videos and posting. You never see the tools behind it.",
   },
 ];
-
-function SectionHead({ eyebrow, title, sub }: { eyebrow: string; title: string; sub?: string }) {
-  return (
-    <div className="mx-auto max-w-2xl text-center">
-      <div className="text-xs font-bold uppercase tracking-widest text-brand">{eyebrow}</div>
-      <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{title}</h2>
-      {sub && <p className="mt-3 text-ink/55">{sub}</p>}
-    </div>
-  );
-}
-
-function Feature({ icon: Icon, title, text }: { icon: React.ElementType; title: string; text: string }) {
-  return (
-    <div className="card p-6">
-      <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand/10 text-brand">
-        <Icon size={20} />
-      </span>
-      <h3 className="mt-4 font-bold text-ink">{title}</h3>
-      <p className="mt-1.5 text-sm text-ink/60">{text}</p>
-    </div>
-  );
-}
-
-
-function Phone({
-  src,
-  alt,
-  w,
-  h,
-  className,
-  video,
-}: {
-  src: string;
-  alt: string;
-  w: number;
-  h: number;
-  className: string;
-  video?: boolean;
-}) {
-  return (
-    <div className={`absolute overflow-hidden rounded-[1.6rem] bg-ink p-1.5 shadow-2xl ring-1 ring-ink/10 ${className}`}>
-      <div className="relative overflow-hidden rounded-[1.25rem]">
-        <Image src={src} alt={alt} width={w} height={h} className="h-auto w-full" priority />
-        {video && <PlayBadge />}
-      </div>
-    </div>
-  );
-}
-
-function Sample({ src, label, w, h, video }: { src: string; label: string; w: number; h: number; video?: boolean }) {
-  return (
-    <figure className="group w-[44%] shrink-0 snap-start sm:w-[30%] lg:w-auto">
-      <div className="relative overflow-hidden rounded-2xl bg-ink/5 ring-1 ring-ink/10">
-        <Image
-          src={src}
-          alt={`${label} sample`}
-          width={w}
-          height={h}
-          sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
-          className="h-auto w-full transition duration-300 group-hover:scale-[1.03]"
-        />
-        {video && <PlayBadge />}
-      </div>
-      <figcaption className="mt-2 text-center text-xs font-semibold text-ink/60">{label}</figcaption>
-    </figure>
-  );
-}
-
-function PlayBadge() {
-  return (
-    <span className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-black/55 text-white backdrop-blur">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-        <path d="M8 5v14l11-7z" />
-      </svg>
-    </span>
-  );
-}

@@ -8,6 +8,8 @@
 
 html {
   scroll-behavior: smooth;
+  /* keep section headings clear of the sticky header */
+  scroll-padding-top: 2.5rem;
 }
 
 body {
