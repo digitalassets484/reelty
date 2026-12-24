@@ -12,6 +12,8 @@ type Props = {
   storageEnabled: boolean;
   buttonLabel: string;
   className?: string;
+  /** Called after a successful save, e.g. to refresh the page's file status. */
+  onDone?: () => void;
 };
 
 function safeName(name: string) {
@@ -20,7 +22,7 @@ function safeName(name: string) {
 
 // Uploads go straight from the browser to Vercel Blob (see /api/upload).
 // Without BLOB_READ_WRITE_TOKEN it runs in demo mode: checks the file, stores nothing.
-export function FileUpload({ kind, agentId, storageEnabled, buttonLabel, className }: Props) {
+export function FileUpload({ kind, agentId, storageEnabled, buttonLabel, className, onDone }: Props) {
   const rules = UPLOAD_RULES[kind];
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -59,6 +61,7 @@ export function FileUpload({ kind, agentId, storageEnabled, buttonLabel, classNa
           ? `Your ${rules.label} is uploaded.`
           : `Demo mode: storage isn't connected yet, so your ${rules.label} wasn't saved.`,
       });
+      onDone?.();
     } catch (e) {
       setMessage({ tone: "error", text: (e as Error).message || "Upload failed. Please try again." });
     } finally {

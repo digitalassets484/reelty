@@ -38,6 +38,11 @@ export default async function ClientsPage() {
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-ink">{c.name}</div>
                   <div className="truncate text-xs text-ink/45">{c.email}</div>
+                  {c.onboardingStage !== "live" && (
+                    <span className={`chip mt-1 ${c.onboardingStage === "setup" ? "bg-amber-100 text-amber-700" : "bg-ink/[0.05] text-ink/55"}`}>
+                      {c.onboardingStage === "setup" ? "Onboarded: open their dashboard" : "Filling in questionnaire"}
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="col-span-2 text-sm text-ink/70">{c.plan} · ${c.price}</div>

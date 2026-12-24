@@ -66,6 +66,11 @@ const DDL = [
   `ALTER TABLE "Agent" ADD COLUMN IF NOT EXISTS "logoUrl" TEXT`,
   `ALTER TABLE "Agent" ADD COLUMN IF NOT EXISTS "headshotUrl" TEXT`,
   `ALTER TABLE "ContentItem" ADD COLUMN IF NOT EXISTS "slideUrls" TEXT`,
+  `ALTER TABLE "Agent" ADD COLUMN IF NOT EXISTS "onboardingStage" TEXT NOT NULL DEFAULT 'live'`,
+  `ALTER TABLE "Agent" ADD COLUMN IF NOT EXISTS "onboarding" JSONB`,
+  `ALTER TABLE "Agent" ADD COLUMN IF NOT EXISTS "onboardingSubmittedAt" TIMESTAMP(3)`,
+  `ALTER TABLE "Agent" ADD COLUMN IF NOT EXISTS "consentClipUrl" TEXT`,
+  `ALTER TABLE "Agent" ADD COLUMN IF NOT EXISTS "voiceSampleUrl" TEXT`,
 ];
 
 // One-time: create tables (if needed) + seed. Guarded by CRON_SECRET.

@@ -18,3 +18,76 @@ export function priceIdFor(planId: string): string {
 export function planById(planId: string): Plan | undefined {
   return PLANS.find((p) => p.id === planId);
 }
+
+/**
+ * After a client pays: if they haven't done the onboarding questionnaire yet,
+ * send them to it before the dashboard. Owners and clients who already
+ * onboarded (e.g. changing plan later) are left alone.
+ */
+export async function startOnboardingAfterPayment(agentId: string) {
+  const { prisma } = await import("./db");
+  await prisma.agent.updateMany({
+    where: { id: agentId, isOwner: false, onboardingSubmittedAt: null, onboardingStage: "live" },
+    data: { onboardingStage: "questionnaire" },
+  });
+}
+
+/**
+ * Where to send the agent to pay for `planId`: a Stripe Checkout URL when
+ * Stripe is configured and has a price for the plan; otherwise (mock) the plan
+ * is applied right away and the agent goes straight to onboarding.
+ * Never throws for Stripe errors: it falls back to the mock path.
+ */
+export async function checkoutTarget(agentId: string, planId: string, origin: string, cancelPath = "/dashboard/settings"): Promise<string | null> {
+  const plan = planById(planId);
+  if (!plan) return null;
+  const priceId = priceIdFor(planId);
+  if (stripeEnabled && stripe && priceId) {
+    try {
+      const session = await stripe.checkout.sessions.create({
+        mode: "subscription",
+        line_items: [{ price: priceId, quantity: 1 }],
+        // Stripe fills in {CHECKOUT_SESSION_ID}; /onboarding verifies it, so the
+        // client isn't stuck waiting for the webhook.
+        success_url: `${origin}/onboarding?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${origin}${cancelPath}`,
+        client_reference_id: agentId,
+        metadata: { agentId, planId },
+      });
+      if (session.url) return session.url;
+    } catch (e) {
+      console.error("[billing] stripe checkout failed, falling back to mock:", e);
+    }
+  }
+  const { prisma } = await import("./db");
+  await prisma.agent.update({
+    where: { id: agentId },
+    data: { plan: plan.name, creditsTotal: plan.videos, creditsUsed: 0 },
+  });
+  await startOnboardingAfterPayment(agentId);
+  return "/onboarding";
+}
+
+/** Confirms a Checkout session from the success redirect belongs to this agent and is paid. */
+export async function confirmCheckoutSession(agentId: string, sessionId: string): Promise<boolean> {
+  if (!stripeEnabled || !stripe || !/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return false;
+  try {
+    const s = await stripe.checkout.sessions.retrieve(sessionId);
+    const mine = s.client_reference_id === agentId || s.metadata?.agentId === agentId;
+    const paid = s.status === "complete" && (s.payment_status === "paid" || s.payment_status === "no_payment_required");
+    if (!mine || !paid) return false;
+    const plan = s.metadata?.planId ? planById(s.metadata.planId) : null;
+    const { prisma } = await import("./db");
+    if (plan) {
+      const current = await prisma.agent.findUnique({ where: { id: agentId }, select: { plan: true } });
+      if (current?.plan !== plan.name) {
+        await prisma.agent.update({ where: { id: agentId }, data: { plan: plan.name, creditsTotal: plan.videos, creditsUsed: 0 } });
+      }
+    }
+    await startOnboardingAfterPayment(agentId);
+    return true;
+  } catch (e) {
+    console.error("[billing] could not confirm checkout session:", e);
+    return false;
+  }
+}

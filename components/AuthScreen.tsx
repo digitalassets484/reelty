@@ -15,7 +15,7 @@ function SubmitButton({ label }: { label: string }) {
   );
 }
 
-export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
+export function AuthScreen({ mode, plan }: { mode: "login" | "signup"; plan?: string }) {
   const isSignup = mode === "signup";
   const [state, action] = useFormState<AuthState, FormData>(
     isSignup ? signupAction : loginAction,
@@ -31,10 +31,15 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
             {isSignup ? "Create your account" : "Welcome back"}
           </h1>
           <p className="mt-2 text-sm text-ink/55">
-            {isSignup ? "Start posting like you have a marketing team." : "Log in to your content dashboard."}
+            {isSignup
+              ? plan
+                ? `Then checkout for ${plan.charAt(0).toUpperCase() + plan.slice(1)}, and a few questions so your content sounds like you.`
+                : "Start posting like you have a marketing team."
+              : "Log in to your content dashboard."}
           </p>
 
           <form action={action} className="mt-8 space-y-4">
+            {isSignup && plan && <input type="hidden" name="plan" value={plan} />}
             {isSignup && (
               <div>
                 <label className="label">Full name</label>

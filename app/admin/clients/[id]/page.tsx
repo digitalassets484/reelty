@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getClientDetail } from "@/lib/admin";
 import { PLANS, platformLabel } from "@/lib/mock-data";
-import { setClientPlan, resetClientCredits } from "@/app/admin-actions";
+import { setClientPlan, resetClientCredits, openClientDashboard } from "@/app/admin-actions";
+import { STEPS, answerText, fieldsFor, parseAnswers } from "@/lib/onboarding";
 import { ArrowLeft, RotateCcw } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -70,6 +71,9 @@ export default async function ClientDetail({ params }: { params: { id: string } 
             </div>
           </div>
 
+          {/* Onboarding */}
+          <Onboarding c={c} />
+
           {/* Content */}
           <div className="card p-6">
             <h2 className="font-bold text-ink">Content ({c.content.length})</h2>
@@ -96,6 +100,8 @@ export default async function ClientDetail({ params }: { params: { id: string } 
               <Row label="Niche" value={c.niche} />
               <Row label="Digital twin" value={c.twinStatus} />
               <FileRow label="Training clip" url={c.twinClipUrl} />
+              <FileRow label="Consent clip" url={c.consentClipUrl} />
+              <FileRow label="Voice sample" url={c.voiceSampleUrl} />
               <FileRow label="Logo" url={c.logoUrl} />
               <FileRow label="Headshot" url={c.headshotUrl} />
               <Row label="Approve before posting" value={c.approveBeforePosting ? "On" : "Off"} />
@@ -125,9 +131,9 @@ export default async function ClientDetail({ params }: { params: { id: string } 
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between">
-      <dt className="text-ink/45">{label}</dt>
-      <dd className="font-medium capitalize text-ink">{value}</dd>
+    <div className="flex items-center justify-between gap-4">
+      <dt className="shrink-0 text-ink/45">{label}</dt>
+      <dd className="text-right font-medium capitalize text-ink">{value}</dd>
     </div>
   );
 }
@@ -145,6 +151,61 @@ function FileRow({ label, url }: { label: string; url: string | null }) {
           <span className="text-ink/40">Not uploaded</span>
         )}
       </dd>
+    </div>
+  );
+}
+
+type Detail = NonNullable<Awaited<ReturnType<typeof getClientDetail>>>;
+
+function Onboarding({ c }: { c: Detail }) {
+  const answers = parseAnswers(c.onboarding);
+  const stageLabel: Record<string, string> = {
+    questionnaire: "Paid, filling in the questionnaire",
+    setup: "Questionnaire done. Waiting on setup (GHL account)",
+    live: "Dashboard open",
+  };
+  const hasAnswers = Object.keys(answers).length > 0;
+  return (
+    <div className="card p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-bold text-ink">Onboarding</h2>
+          <p className="mt-0.5 text-sm text-ink/55">
+            {stageLabel[c.onboardingStage] ?? c.onboardingStage}
+            {c.onboardingSubmittedAt
+              ? ` · submitted ${new Date(c.onboardingSubmittedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
+              : ""}
+          </p>
+        </div>
+        {c.onboardingStage === "setup" && (
+          <form action={openClientDashboard.bind(null, c.id)}>
+            <button className="btn-primary !py-2 text-sm">GHL ready: open their dashboard</button>
+          </form>
+        )}
+      </div>
+      {!hasAnswers ? (
+        <p className="mt-4 text-sm text-ink/45">No answers yet.</p>
+      ) : (
+        <div className="mt-4 space-y-5">
+          {STEPS.map((step) => {
+            const rows = fieldsFor(step, c.plan).filter((f) => answerText(answers[f.key]));
+            if (!rows.length) return null;
+            return (
+              <div key={step.key}>
+                <div className="text-xs font-bold uppercase tracking-wider text-ink/40">{step.title}</div>
+                <dl className="mt-2 space-y-2 text-sm">
+                  {rows.map((f) => (
+                    <div key={f.key} className="grid gap-1 sm:grid-cols-3">
+                      <dt className="text-ink/45">{f.label}</dt>
+                      <dd className="whitespace-pre-line text-ink sm:col-span-2">{answerText(answers[f.key])}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
