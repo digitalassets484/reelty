@@ -77,7 +77,7 @@ function CreateFlow() {
   const [pulling, setPulling] = useState(false);
   const [pulled, setPulled] = useState(false);
   const [agentPrompt, setAgentPrompt] = useState("");
-  const [noCredits, setNoCredits] = useState(false);
+  const [noCredits, setNoCredits] = useState<false | { cost: number; left: number }>(false);
   const [renderError, setRenderError] = useState<string | null>(null);
 
   async function startVideoAgent() {
@@ -164,8 +164,9 @@ function CreateFlow() {
     });
     clearInterval(timer);
     if (res.status === 402) {
+      const d = await res.json().catch(() => ({}));
       setRenderPct(0);
-      setNoCredits(true);
+      setNoCredits({ cost: Number(d.cost) || 0, left: Number(d.creditsLeft) || 0 });
       setStep("script");
       return;
     }
@@ -177,7 +178,7 @@ function CreateFlow() {
       return;
     }
     setRenderPct(100);
-    router.refresh(); // reflect the deducted credit in the Topbar
+    router.refresh(); // reflect the spent credits in the Topbar
     setTimeout(() => setStep("done"), 500);
   }
 
@@ -383,8 +384,9 @@ function CreateFlow() {
 
             {noCredits && (
               <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-700 ring-1 ring-amber-200">
-                You&apos;re out of credits.{" "}
-                <a href="/dashboard/settings" className="font-semibold underline">Upgrade your plan</a> to keep creating.
+                This video is {noCredits.cost} credits and you have {noCredits.left} left this week.{" "}
+                <a href="/dashboard/week" className="font-semibold underline">Add it from This week</a> to borrow from next
+                week, or wait for Sunday&apos;s new credits.
               </div>
             )}
             {renderError && (

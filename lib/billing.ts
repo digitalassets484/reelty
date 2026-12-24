@@ -1,3 +1,4 @@
+import type { Agent } from "@prisma/client";
 import Stripe from "stripe";
 import { hasAccess, type BillingStatus } from "./access";
 import { PLANS, type Plan } from "./mock-data";
@@ -37,7 +38,8 @@ export async function startOnboardingAfterPayment(agentId: string) {
  * Where to send the agent to pay for `planId`. With Stripe on, that's a Checkout
  * URL, or back where they came from with a message when checkout can't open
  * (missing price id or a Stripe error): a plan is never handed out without
- * payment. With Stripe off (local dev, previews) the plan is applied right away
+ * payment. Someone who already subscribes is switched on that subscription, so
+ * they're never billed twice. With Stripe off (local dev, previews) the plan is applied right away
  * and the agent goes straight to onboarding.
  */
 export async function checkoutTarget(agentId: string, planId: string, origin: string): Promise<string | null> {
@@ -55,6 +57,9 @@ export async function checkoutTarget(agentId: string, planId: string, origin: st
       return `${back}?billing=error`;
     }
     try {
+      const current = await liveSubscriptionFor(agent);
+      if (current) return await switchPlan(agent, current, plan, priceId, origin);
+
       const session = await stripe.checkout.sessions.create({
         mode: "subscription",
         line_items: [{ price: priceId, quantity: 1 }],
@@ -81,6 +86,52 @@ export async function checkoutTarget(agentId: string, planId: string, origin: st
   return "/onboarding";
 }
 
+/**
+ * The agent's running subscription, if any. Normally the one we stored. The
+ * search covers someone who paid but whose payment never reached us (closed the
+ * tab before the webhook). Stripe can't mix AND and OR in one search, so the
+ * status is checked here.
+ */
+async function liveSubscriptionFor(agent: Agent): Promise<Stripe.Subscription | null> {
+  if (!stripe) return null;
+  const live = (sub: Stripe.Subscription) => ["active", "trialing", "past_due"].includes(sub.status);
+  if (agent.stripeSubscriptionId) {
+    const sub = await stripe.subscriptions.retrieve(agent.stripeSubscriptionId);
+    return live(sub) ? sub : null;
+  }
+  const found = await stripe.subscriptions.search({ query: `metadata['agentId']:'${agent.id.replace(/[^a-zA-Z0-9_-]/g, "")}'`, limit: 20 });
+  return found.data.find(live) ?? null;
+}
+
+/** Moves a running subscription to another plan (prorated). An overdue one has to be paid first. */
+async function switchPlan(agent: Agent, sub: Stripe.Subscription, plan: Plan, priceId: string, origin: string): Promise<string> {
+  const customerId = idOf(sub.customer);
+  if (sub.status === "past_due") {
+    return (customerId && (await billingPortalUrl(customerId, origin))) || "/dashboard/settings?billing=portal";
+  }
+  const item = sub.items.data[0];
+  if (item.price.id !== priceId) {
+    await stripe!.subscriptions.update(sub.id, {
+      items: [{ id: item.id, price: priceId }],
+      proration_behavior: "create_prorations",
+      metadata: { ...sub.metadata, agentId: agent.id, planId: plan.id },
+    });
+  }
+  const { prisma } = await import("./db");
+  await prisma.agent.update({
+    where: { id: agent.id },
+    data: {
+      plan: plan.name,
+      creditsTotal: plan.weeklyCredits,
+      billingStatus: "active",
+      stripeCustomerId: customerId,
+      stripeSubscriptionId: sub.id,
+    },
+  });
+  await startOnboardingAfterPayment(agent.id);
+  return hasAccess(agent) ? `/dashboard/settings?upgraded=${plan.id}` : "/onboarding";
+}
+
 const idOf = (x: string | { id: string } | null | undefined): string | null => (typeof x === "string" ? x : x?.id ?? null);
 
 /**
@@ -102,7 +153,10 @@ export async function applyCheckout(s: Stripe.Checkout.Session): Promise<boolean
   const { prisma } = await import("./db");
   const agent = await prisma.agent.findUnique({ where: { id: agentId } });
   if (!agent) return false;
-  if (agent.stripeSubscriptionId !== subId || agent.billingStatus !== "active") {
+  if (agent.stripeSubscriptionId === subId) {
+    // Already applied. They may have switched plans since, so follow the subscription, not the old checkout.
+    await syncSubscription(subId);
+  } else {
     await prisma.agent.update({
       where: { id: agentId },
       data: {
