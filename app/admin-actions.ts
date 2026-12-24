@@ -17,7 +17,7 @@ export async function setClientPlan(agentId: string, planId: string) {
   if (!plan) return;
   await prisma.agent.update({
     where: { id: agentId },
-    data: { plan: plan.name, creditsTotal: plan.videos },
+    data: { plan: plan.name, creditsTotal: plan.weeklyCredits },
   });
   revalidatePath(`/admin/clients/${agentId}`);
   revalidatePath("/admin/clients");

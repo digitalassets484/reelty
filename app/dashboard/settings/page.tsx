@@ -256,7 +256,7 @@ export default function SettingsPage() {
                 >
                   <div className="font-bold">{p.name}</div>
                   <div className={`text-sm ${current ? "text-white/60" : "text-ink/50"}`}>
-                    ${p.price}/mo · {p.videos} videos
+                    ${p.price}/mo · {p.weeklyCredits} credits a week
                   </div>
                   {current ? (
                     <div className="mt-3 chip bg-white/15 text-white">Current</div>

@@ -62,7 +62,7 @@ export async function checkoutTarget(agentId: string, planId: string, origin: st
   const { prisma } = await import("./db");
   await prisma.agent.update({
     where: { id: agentId },
-    data: { plan: plan.name, creditsTotal: plan.videos, creditsUsed: 0 },
+    data: { plan: plan.name, creditsTotal: plan.weeklyCredits, creditsUsed: 0 },
   });
   await startOnboardingAfterPayment(agentId);
   return "/onboarding";
@@ -81,7 +81,7 @@ export async function confirmCheckoutSession(agentId: string, sessionId: string)
     if (plan) {
       const current = await prisma.agent.findUnique({ where: { id: agentId }, select: { plan: true } });
       if (current?.plan !== plan.name) {
-        await prisma.agent.update({ where: { id: agentId }, data: { plan: plan.name, creditsTotal: plan.videos, creditsUsed: 0 } });
+        await prisma.agent.update({ where: { id: agentId }, data: { plan: plan.name, creditsTotal: plan.weeklyCredits, creditsUsed: 0 } });
       }
     }
     await startOnboardingAfterPayment(agentId);

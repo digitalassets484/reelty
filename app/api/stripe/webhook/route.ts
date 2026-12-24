@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     if (agentId && plan) {
       await prisma.agent.update({
         where: { id: agentId },
-        data: { plan: plan.name, creditsTotal: plan.videos, creditsUsed: 0 },
+        data: { plan: plan.name, creditsTotal: plan.weeklyCredits, creditsUsed: 0 },
       });
     }
     // First payment: the questionnaire comes before the dashboard.
