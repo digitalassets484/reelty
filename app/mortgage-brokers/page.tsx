@@ -25,6 +25,7 @@ import { PROOF_POSTS, ProofPosts } from "@/components/marketing/ProofPosts";
 import { SiteFooter } from "@/components/marketing/SiteFooter";
 import { SiteHeader } from "@/components/marketing/SiteHeader";
 import { Phone, Sample, SAMPLE_ROW, SectionHead } from "@/components/marketing/ui";
+import { BookCallLink } from "@/components/BookCallLink";
 import { PLAN_DEFS, SETUP_FEE, type PlanKey } from "@/lib/plans";
 
 export const metadata = {
@@ -63,6 +64,11 @@ export default function MortgageBrokers() {
                 See example posts
               </a>
             </div>
+            <BookCallLink
+              className="mt-4 inline-block text-sm font-semibold text-brand hover:underline"
+              label="Rather talk first? Book a quick call"
+              icon={false}
+            />
             <ul className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-ink/55 lg:justify-start">
               {["5+ posts a week", "No filming every week", "Nothing posts without your OK"].map((t) => (
                 <li key={t} className="flex items-center gap-1.5">
@@ -271,6 +277,7 @@ export default function MortgageBrokers() {
                     <span className="pb-1 text-sm text-ink/50">/month</span>
                   </div>
                   <div className="mt-1 text-xs font-semibold text-brand">{def.weeklyCredits} credits every week</div>
+                  <div className="mt-1 text-xs text-ink/50">+ ${SETUP_FEE} one-time setup fee</div>
                   <Link
                     href={`/signup?plan=${def.key.toLowerCase()}`}
                     className={`mt-6 w-full ${p.featured ? "btn-primary" : "btn-dark"}`}
@@ -292,6 +299,9 @@ export default function MortgageBrokers() {
             Plus a one-time <span className="font-semibold text-ink">${SETUP_FEE} setup fee</span> with your first payment. You won&apos;t pay
             it again if you switch plans or come back later.
           </p>
+          <div className="mt-6 flex justify-center">
+            <BookCallLink className="btn-ghost text-sm" label="Questions first? Book a call" />
+          </div>
         </div>
       </section>
 
@@ -322,10 +332,11 @@ export default function MortgageBrokers() {
             <p className="relative mx-auto mt-4 max-w-xl text-white/70">
               You close the files. We keep your name in the feed.
             </p>
-            <div className="relative mt-8 flex justify-center">
+            <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link href="/signup" className="btn-primary text-base">
                 Get early access <ArrowRight size={18} />
               </Link>
+              <BookCallLink className="btn-ghost !bg-white/10 !text-white !ring-white/20 text-base hover:!bg-white/15" />
             </div>
           </div>
         </div>
