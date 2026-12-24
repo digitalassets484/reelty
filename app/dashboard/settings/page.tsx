@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Topbar } from "@/components/dashboard/Topbar";
 import { useDashboard } from "@/components/DashboardProvider";
 import { PLANS, platformLabel } from "@/lib/mock-data";
+import { SETUP_FEE } from "@/lib/plans";
 import { startCheckout } from "@/app/billing-actions";
 import { updateProfile, toggleSocial, setApprove as persistApprove } from "@/app/settings-actions";
 import { FileUpload } from "@/components/dashboard/FileUpload";
@@ -16,6 +18,7 @@ export default function SettingsPage() {
   const [approve, setApprove] = useState(agent.approveBeforePosting);
   const [aiReplies, setAi] = useState(agent.aiRepliesOptIn);
   const plan = PLANS.find((p) => p.name === agent.plan) ?? PLANS[1];
+  const billingError = useSearchParams().get("billing") === "error";
 
   return (
     <>
@@ -225,6 +228,11 @@ export default function SettingsPage() {
         <section className="card p-7">
           <h2 className="font-bold text-ink">Plan &amp; billing</h2>
           <p className="mt-1 text-sm text-ink/55">You&apos;re on the {plan.name} plan.</p>
+          {billingError && (
+            <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+              We couldn&apos;t open checkout, so your plan hasn&apos;t changed. Please try again in a minute, or contact us.
+            </p>
+          )}
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             {PLANS.map((p) => {
               const current = p.name === agent.plan;
@@ -235,7 +243,7 @@ export default function SettingsPage() {
                 >
                   <div className="font-bold">{p.name}</div>
                   <div className={`text-sm ${current ? "text-white/60" : "text-ink/50"}`}>
-                    ${p.price}/mo · {p.videos} videos
+                    ${p.price}/mo · {p.weeklyCredits} credits a week
                   </div>
                   {current ? (
                     <div className="mt-3 chip bg-white/15 text-white">Current</div>
@@ -250,7 +258,7 @@ export default function SettingsPage() {
               );
             })}
           </div>
-          <p className="mt-3 text-xs text-ink/45">Plus a one-time setup fee, waived on annual plans.</p>
+          <p className="mt-3 text-xs text-ink/45">Plus a one-time ${SETUP_FEE} setup fee on your first payment.</p>
         </section>
       </div>
     </>

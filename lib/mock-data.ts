@@ -3,6 +3,8 @@
 // In Phase 2 this is replaced by the database + real integrations.
 // ─────────────────────────────────────────────────────────────
 
+import { PLAN_DEFS, type PlanKey } from "./plans";
+
 export type VideoType = {
   id: string;
   label: string;
@@ -190,61 +192,24 @@ export const VIDEO_TYPES: VideoType[] = [
   },
 ];
 
+// Plans as billing and the settings screens see them. Prices and weekly credits
+// come from lib/plans.ts, the single source the home page and credit checks use.
 export type Plan = {
   id: string;
-  name: string;
+  name: PlanKey;
   price: number;
-  videos: number;
-  blurb: string;
-  features: string[];
+  /** Credits added every week (they roll over). */
+  weeklyCredits: number;
   featured?: boolean;
 };
 
-export const PLANS: Plan[] = [
-  {
-    id: "starter",
-    name: "Starter",
-    price: 150,
-    videos: 8,
-    blurb: "Get posting consistently without the work.",
-    features: [
-      "8 avatar videos / month",
-      "Photo avatar",
-      "Standard video templates",
-      "Full picture-post library",
-      "Auto-scheduling to all socials",
-    ],
-  },
-  {
-    id: "growth",
-    name: "Growth",
-    price: 250,
-    videos: 20,
-    blurb: "A video of the real you, every time.",
-    featured: true,
-    features: [
-      "20 avatar videos / month",
-      "Digital twin of yourself",
-      "All video types",
-      "Full picture-post library",
-      "Auto-scheduling + content calendar",
-    ],
-  },
-  {
-    id: "pro",
-    name: "Pro",
-    price: 350,
-    videos: 30,
-    blurb: "Maximum output, maximum polish.",
-    features: [
-      "30 avatar videos / month",
-      "Digital twin of yourself",
-      "Listing tours up to 2 min (2 credits)",
-      "Auto captions + hashtags per platform",
-      "Priority rendering",
-    ],
-  },
-];
+export const PLANS: Plan[] = (["Starter", "Growth", "Pro"] as PlanKey[]).map((key) => ({
+  id: key.toLowerCase(),
+  name: key,
+  price: PLAN_DEFS[key].price,
+  weeklyCredits: PLAN_DEFS[key].weeklyCredits,
+  featured: key === "Growth",
+}));
 
 export type ContentStatus = "draft" | "rendering" | "ready" | "scheduled" | "posted";
 

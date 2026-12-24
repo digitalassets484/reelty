@@ -222,3 +222,6 @@ export function swapsFor(type: ContentTypeKey, plan: string): ContentTypeDef[] {
     (t) => t.key !== type && t.kind === "video" && canOrder(t.key, plan) && creditsFor(t.key, plan) <= cost && t.key !== "footage-edit",
   );
 }
+
+/** One-time setup fee (USD/CAD, same number), charged on a client's first payment only. */
+export const SETUP_FEE = 200;
