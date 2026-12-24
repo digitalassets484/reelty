@@ -9,6 +9,9 @@ export const BRAND = {
 // Label of the in-app assistant ("Ask <name>").
 export const ASSISTANT_LABEL = `Ask ${BRAND.name}`;
 
-// "Book a call" opens this calendar link. Leave NEXT_PUBLIC_BOOK_CALL_URL empty
-// and every Book a call button stays hidden.
-export const BOOK_CALL_URL = (process.env.NEXT_PUBLIC_BOOK_CALL_URL || "").trim();
+// "Book a call" opens this booking page: Social Content Consultation, 15 min, in
+// Peter's (temporary) GHL calendar. Change it here when the GHL account moves.
+// NEXT_PUBLIC_BOOK_CALL_URL overrides it; set it to an empty value to hide every
+// Book a call button.
+const DEFAULT_BOOK_CALL_URL = "https://api.leadconnectorhq.com/widget/bookings/social-content-consultation";
+export const BOOK_CALL_URL = (process.env.NEXT_PUBLIC_BOOK_CALL_URL ?? DEFAULT_BOOK_CALL_URL).trim();
