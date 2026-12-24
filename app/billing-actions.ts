@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSessionAgentId } from "@/lib/auth";
-import { stripe, stripeEnabled, priceIdFor, planById } from "@/lib/billing";
+import { stripe, stripeEnabled, priceIdFor, planById, activeSubscriptionFor } from "@/lib/billing";
 
 // Start a plan upgrade. With Stripe configured → real Checkout, and the plan only
 // changes when the webhook confirms payment. Without keys (local dev, previews) →
@@ -29,6 +29,33 @@ export async function startCheckout(planId: string) {
     }
     let url: string | null = null;
     try {
+      // Already subscribed: switch the existing subscription to the new price
+      // (prorated) instead of opening a second Checkout and a second subscription.
+      const current = await activeSubscriptionFor(agentId);
+      if (current) {
+        const item = current.items.data[0];
+        if (item?.price.id !== priceId) {
+          await stripe.subscriptions.update(current.id, {
+            items: [{ id: item.id, price: priceId }],
+            proration_behavior: "create_prorations",
+            metadata: { ...current.metadata, agentId, planId },
+          });
+        }
+        await prisma.agent.update({
+          where: { id: agentId },
+          data: { plan: plan.name, creditsTotal: plan.weeklyCredits },
+        });
+        url = `/dashboard/settings?upgraded=${planId}`;
+      }
+    } catch (e) {
+      console.error("[billing] stripe plan switch failed:", e);
+      url = "/dashboard/settings?billing=error";
+    }
+    if (url) {
+      revalidatePath("/dashboard", "layout");
+      redirect(url);
+    }
+    try {
       const origin = headers().get("origin") || "http://localhost:4200";
       const session = await stripe.checkout.sessions.create({
         mode: "subscription",
@@ -37,6 +64,7 @@ export async function startCheckout(planId: string) {
         cancel_url: `${origin}/dashboard/settings`,
         client_reference_id: agentId,
         metadata: { agentId, planId },
+        subscription_data: { metadata: { agentId, planId } },
       });
       url = session.url;
     } catch (e) {

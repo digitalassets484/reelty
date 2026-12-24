@@ -18,3 +18,18 @@ export function priceIdFor(planId: string): string {
 export function planById(planId: string): Plan | undefined {
   return PLANS.find((p) => p.id === planId);
 }
+
+/**
+ * The agent's live subscription, if any. Checkout stamps agentId into the
+ * subscription's metadata (and the webhook re-stamps it), so we can find it
+ * without storing Stripe ids in our database.
+ */
+export async function activeSubscriptionFor(agentId: string): Promise<Stripe.Subscription | null> {
+  if (!stripe) return null;
+  const safe = agentId.replace(/[^a-zA-Z0-9_-]/g, "");
+  const res = await stripe.subscriptions.search({
+    query: `metadata['agentId']:'${safe}' AND (status:'active' OR status:'trialing' OR status:'past_due')`,
+    limit: 1,
+  });
+  return res.data[0] ?? null;
+}
