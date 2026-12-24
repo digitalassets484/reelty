@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getCurrentAgent } from "@/lib/auth";
-import { cleanAnswers, missingRequired, parseAnswers, SOCIAL_FIELDS, type Answers } from "@/lib/onboarding";
+import { cleanAnswers, matchFocusToRole, missingRequired, parseAnswers, SOCIAL_FIELDS, type Answers } from "@/lib/onboarding";
 import { TIMEZONES } from "@/lib/zone";
 import { ensureWeekPlan, logActivity } from "@/lib/assistant";
+import { audienceForRole } from "@/lib/audience";
 
 type Result = { ok: boolean; error?: string; missing?: string[] };
 
@@ -49,7 +50,7 @@ export async function saveOnboardingAnswers(raw: unknown): Promise<Result> {
   if (agent.onboardingStage === "live" && !agent.isOwner) return { ok: false, error: "Your dashboard is already open. Change these in Settings." };
   if (agent.isOwner && agent.onboardingStage === "live") return { ok: true }; // owner preview: nothing saved
 
-  const merged = { ...parseAnswers(agent.onboarding), ...cleanAnswers(raw, TIMEZONES) };
+  const merged = matchFocusToRole({ ...parseAnswers(agent.onboarding), ...cleanAnswers(raw, TIMEZONES) });
   await prisma.agent.update({ where: { id: agent.id }, data: { onboarding: merged, ...profileFrom(merged) } });
   await saveSocials(agent.id, merged);
   revalidatePath("/onboarding");
@@ -74,6 +75,13 @@ export async function submitOnboarding(raw: unknown): Promise<Result> {
     data: { onboardingStage: first ? "setup" : agent.onboardingStage, onboardingSubmittedAt: new Date() },
   });
 
+  if (first && audienceForRole(answers.role) === "broker") {
+    // The welcome draft was made at signup, before we knew what they do.
+    await prisma.contentItem.updateMany({
+      where: { agentId: agent.id, status: "draft", typeLabel: "Meet the Agent" },
+      data: { title: "Welcome: Meet Your Broker", typeLabel: "Meet Your Broker", caption: "Hi, I'm your local mortgage broker. Here's how I can help with your purchase, renewal or refinance." },
+    });
+  }
   if (first) {
     await logActivity(agent.id, "info", "Got your answers. I'm planning your first week now, and your dashboard opens as soon as your posting account is ready.");
     // Start ideation right away: the first week's plan is written from the answers.

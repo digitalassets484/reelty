@@ -1,31 +1,18 @@
 import { NextResponse } from "next/server";
-import { scriptProvider } from "@/lib/integrations";
-import { MockClaude } from "@/lib/integrations/claude";
 import { getCurrentAgent } from "@/lib/auth";
+import { writeScriptFor } from "@/lib/script-writer";
 
 export const runtime = "nodejs";
 
-// Real Claude when ANTHROPIC_API_KEY is set, mock otherwise.
-// Agent name/brokerage come from the logged-in session.
-// If the real API call fails (no billing credit yet, rate limit, outage),
-// we fall back to the mock generator so the Video Agent never 500s on the user.
+// Real Claude when ANTHROPIC_API_KEY is set, the built-in writer otherwise or
+// when the API call fails (no billing credit yet, rate limit, outage), so the
+// Video Agent never 500s on the user. Who it's for, and the rules that apply,
+// come from the logged-in agent.
 export async function POST(req: Request) {
-  const body = await req.json();
   const agent = await getCurrentAgent();
-  const request = {
-    videoType: body.videoType,
-    brokerage: agent?.brokerage || "",
-    agentName: agent?.name || "Your Agent",
-    inputs: body.inputs ?? {},
-  };
-
-  try {
-    const result = await scriptProvider.write(request);
-    return NextResponse.json(result);
-  } catch (e) {
-    // Graceful degradation: the real provider failed, serve a generated script.
-    console.error("[script] provider failed, falling back to mock:", e);
-    const result = await new MockClaude().write(request);
-    return NextResponse.json({ ...result, _fallback: true });
-  }
+  if (!agent) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const body = await req.json().catch(() => ({}));
+  const raw = body.inputs && typeof body.inputs === "object" ? (body.inputs as Record<string, unknown>) : {};
+  const inputs = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, String(v ?? "").slice(0, 2000)]));
+  return NextResponse.json(await writeScriptFor(agent, String(body.videoType ?? ""), inputs));
 }

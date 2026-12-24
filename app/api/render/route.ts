@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db";
 import { getSessionAgentId } from "@/lib/auth";
 import { videoProvider } from "@/lib/integrations";
 import { VIDEO_TYPES } from "@/lib/mock-data";
+import { audienceOf } from "@/lib/audience";
+import { bannedClaims } from "@/lib/broker";
 
 export const runtime = "nodejs";
 
@@ -30,6 +32,11 @@ export async function POST(req: Request) {
   const vt = VIDEO_TYPES.find((v) => v.id === videoType);
   if (vt?.plans && !vt.plans.includes(agent.plan)) {
     return NextResponse.json({ error: "plan", requires: vt.plans }, { status: 403 });
+  }
+
+  const claims = audienceOf(agent) === "broker" ? bannedClaims(`${title}\n${script}\n${caption}`) : [];
+  if (claims.length) {
+    return NextResponse.json({ error: "claims", message: `Please reword: I can't post ${claims.join(" or ")} for a mortgage broker.` }, { status: 422 });
   }
 
   const cost = durationSec > 60 ? 2 : 1;

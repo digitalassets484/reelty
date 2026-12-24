@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getClientDetail } from "@/lib/admin";
 import { PLANS, platformLabel } from "@/lib/mock-data";
 import { setClientPlan, resetClientCredits, openClientDashboard } from "@/app/admin-actions";
+import { audienceForRole } from "@/lib/audience";
 import { STEPS, answerText, fieldsFor, parseAnswers } from "@/lib/onboarding";
 import { ArrowLeft, RotateCcw } from "lucide-react";
 
@@ -188,7 +189,7 @@ function Onboarding({ c }: { c: Detail }) {
       ) : (
         <div className="mt-4 space-y-5">
           {STEPS.map((step) => {
-            const rows = fieldsFor(step, c.plan).filter((f) => answerText(answers[f.key]));
+            const rows = fieldsFor(step, c.plan, audienceForRole(answers.role)).filter((f) => answerText(answers[f.key]));
             if (!rows.length) return null;
             return (
               <div key={step.key}>

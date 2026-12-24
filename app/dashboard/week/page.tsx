@@ -9,6 +9,7 @@ import { Countdown } from "@/components/dashboard/va";
 import { sampleImage } from "@/lib/sample-images";
 import { addExtra, approveAllScripts } from "@/app/assistant-actions";
 import { creditsFor, extrasFor, type ContentTypeKey } from "@/lib/plans";
+import { ASSISTANT_LABEL } from "@/lib/brand";
 import { CheckCheck, Clock, Loader2, Plus, Zap } from "lucide-react";
 
 export default function WeekPage() {
@@ -99,7 +100,7 @@ export default function WeekPage() {
               <Zap size={13} /> {Math.max(0, credits.available)} free
             </span>
           </div>
-          <p className="mt-1 text-sm text-ink/55">Paid from this week&apos;s spare credits. Want something specific? Ask Reelty in your own words.</p>
+          <p className="mt-1 text-sm text-ink/55">Paid from this week&apos;s spare credits. Want something specific? {ASSISTANT_LABEL} in your own words.</p>
 
           {borrow && (
             <div className="mt-4 flex flex-col gap-3 rounded-xl bg-amber-50 p-4 sm:flex-row sm:items-center">
@@ -119,7 +120,7 @@ export default function WeekPage() {
           {msg && <p className="mt-3 text-sm text-rose-600">{msg}</p>}
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {extrasFor(agent.plan).map((t) => (
+            {extrasFor(agent.plan, agent.audience).map((t) => (
               <button
                 key={t.key}
                 type="button"
@@ -128,7 +129,7 @@ export default function WeekPage() {
                 className="group flex items-start gap-3 rounded-xl p-4 text-left ring-1 ring-ink/10 transition hover:ring-brand/50 disabled:opacity-60"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={sampleImage(t.key)} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover object-top ring-1 ring-ink/10" />
+                <img src={sampleImage(t.key, undefined, agent)} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover object-top ring-1 ring-ink/10" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-sm font-bold text-ink">{t.label}</span>

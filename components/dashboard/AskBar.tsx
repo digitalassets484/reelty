@@ -3,9 +3,10 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { askAssistant } from "@/app/assistant-actions";
+import { useDashboard } from "@/components/DashboardProvider";
 import { ArrowUp, Loader2 } from "lucide-react";
 
-export const SUGGESTIONS = [
+const SUGGESTIONS = [
   "Make a video about first-time buyer incentives",
   "Turn my listing footage into a tour",
   "Prep a CMA for my seller meeting Thursday",
@@ -13,8 +14,17 @@ export const SUGGESTIONS = [
   "How do my credits work?",
 ];
 
+const BROKER_SUGGESTIONS = [
+  "Make a video about getting a mortgage when you're self-employed",
+  "Post reminding clients to start their mortgage paperwork early",
+  "Make a video on what the latest rate decision means",
+  "Edit my footage into a short reel",
+  "How do my credits work?",
+];
+
 export function AskBar({ dark = false, autoFocus = false, suggestions = true }: { dark?: boolean; autoFocus?: boolean; suggestions?: boolean }) {
   const router = useRouter();
+  const broker = useDashboard().agent.audience === "broker";
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -49,7 +59,7 @@ export function AskBar({ dark = false, autoFocus = false, suggestions = true }: 
           onChange={(e) => setText(e.target.value)}
           autoFocus={autoFocus}
           maxLength={1500}
-          placeholder="Ask your assistant: a video, a post, a footage edit, a CMA, or a question…"
+          placeholder={broker ? "Ask your assistant: a video, a post, a footage edit, or a question…" : "Ask your assistant: a video, a post, a footage edit, a CMA, or a question…"}
           className={`min-w-0 flex-1 bg-transparent py-2 text-sm outline-none ${dark ? "text-white placeholder:text-white/45" : "text-ink placeholder:text-ink/40"}`}
           aria-label="Ask your assistant"
         />
@@ -60,7 +70,7 @@ export function AskBar({ dark = false, autoFocus = false, suggestions = true }: 
       {error && <p className={`mt-2 text-xs ${dark ? "text-rose-300" : "text-rose-600"}`}>{error}</p>}
       {suggestions && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {SUGGESTIONS.map((s, i) => (
+          {(broker ? BROKER_SUGGESTIONS : SUGGESTIONS).map((s, i) => (
             <button
               key={s}
               type="button"

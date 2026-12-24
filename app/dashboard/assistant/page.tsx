@@ -9,6 +9,7 @@ import { useDashboard } from "@/components/DashboardProvider";
 import { Ago, TypeIcon } from "@/components/dashboard/va";
 import { acceptRequest } from "@/app/assistant-actions";
 import type { RequestView } from "@/lib/data";
+import { ASSISTANT_LABEL } from "@/lib/brand";
 import { Check, Loader2, Plus, Sparkles } from "lucide-react";
 
 const CAN_DO = [
@@ -18,12 +19,19 @@ const CAN_DO = [
   { type: "cma", title: "CMA prep", text: "Comparables plan and a listing presentation outline." },
 ];
 
+const BROKER_CAN_DO = [
+  { type: "avatar", title: "Videos on anything", text: "Renewals, pre-approvals, rate news, a borrower question." },
+  { type: "footage-edit", title: "Edit your footage", text: "Raw clips into a talking-head reel." },
+  { type: "picture", title: "Picture posts", text: "Tips, quotes, reminders, holidays." },
+  { type: "client-moment", title: "Client moments", text: "One situation, start to finish: a renewal, a first home, a refinance." },
+];
+
 export default function AssistantPage() {
-  const { requests } = useDashboard();
+  const { requests, agent } = useDashboard();
 
   return (
     <>
-      <Topbar title="Ask Reelty" subtitle="Tell me what you need in your own words. I'll price it in credits and get it done." />
+      <Topbar title={ASSISTANT_LABEL} subtitle="Tell me what you need in your own words. I'll price it in credits and get it done." />
       <div className="mx-auto w-full max-w-3xl space-y-6 p-6">
         <div className="card p-5">
           <AskBar autoFocus />
@@ -31,7 +39,7 @@ export default function AssistantPage() {
 
         {requests.length === 0 ? (
           <section className="grid gap-3 sm:grid-cols-2">
-            {CAN_DO.map((c) => (
+            {(agent.audience === "broker" ? BROKER_CAN_DO : CAN_DO).map((c) => (
               <div key={c.type} className="card flex gap-3 p-5">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
                   <TypeIcon type={c.type} />

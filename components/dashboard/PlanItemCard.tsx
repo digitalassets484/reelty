@@ -14,11 +14,13 @@ import {
   swapPlanItem,
 } from "@/app/assistant-actions";
 import { StatusChip, TypeIcon, typeLabel } from "@/components/dashboard/va";
+import { useDashboard } from "@/components/DashboardProvider";
 import { designSample, sampleImage } from "@/lib/sample-images";
 import { Check, ChevronDown, Info, Loader2, MessageSquareText, Pencil, Repeat, Send, Trash2 } from "lucide-react";
 
 export function PlanItemCard({ item, plan, locked }: { item: PlanItemView; plan: string; locked: boolean }) {
   const router = useRouter();
+  const { agent } = useDashboard();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   const [open, setOpen] = useState(item.status === "review" || item.status === "needs_input");
@@ -32,7 +34,7 @@ export function PlanItemCard({ item, plan, locked }: { item: PlanItemView; plan:
   const editable = !locked && ["review", "changes", "approved", "needs_input"].includes(item.status);
   const isDesign = item.contentType === "marketing";
   const hasScript = Boolean(item.script || item.hook);
-  const swaps = editable ? swapsFor(item.contentType as ContentTypeKey, plan) : [];
+  const swaps = editable ? swapsFor(item.contentType as ContentTypeKey, plan, agent.audience) : [];
 
   function run(fn: () => Promise<{ ok: boolean; error?: string }>, after?: () => void) {
     setError("");
@@ -51,13 +53,13 @@ export function PlanItemCard({ item, plan, locked }: { item: PlanItemView; plan:
       <header className="flex items-center gap-3 p-5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={isDesign && item.choice !== null && item.options[item.choice] ? designSample(item.options[item.choice].label) : sampleImage(item.contentType)}
+          src={isDesign && item.choice !== null && item.options[item.choice] ? designSample(item.options[item.choice].label, agent) : sampleImage(item.contentType, undefined, agent)}
           alt=""
           className="h-12 w-12 shrink-0 rounded-xl object-cover object-top ring-1 ring-ink/10"
         />
         <button type="button" onClick={() => setOpen(!open)} className="min-w-0 flex-1 text-left">
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-ink/40">
-            <span>{typeLabel(item.contentType)}</span>
+            <span>{typeLabel(item.contentType, agent.audience)}</span>
             <span>·</span>
             <span>{item.slot === "extra" ? "Extra" : "Weekly"}</span>
             <span>·</span>
@@ -65,9 +67,14 @@ export function PlanItemCard({ item, plan, locked }: { item: PlanItemView; plan:
               {item.credits} credits{item.borrowed ? ` (${item.borrowed} borrowed)` : ""}
             </span>
           </div>
-          <h3 className="mt-0.5 truncate font-bold text-ink">{item.title}</h3>
+          <h3 className="mt-0.5 font-bold text-ink sm:truncate">{item.title}</h3>
+          <span className="mt-2 block sm:hidden">
+            <StatusChip status={item.status} />
+          </span>
         </button>
-        <StatusChip status={item.status} />
+        <span className="hidden sm:block">
+          <StatusChip status={item.status} />
+        </span>
         <button type="button" onClick={() => setOpen(!open)} className="text-ink/40 hover:text-ink" aria-label={open ? "Collapse" : "Expand"}>
           <ChevronDown size={18} className={`transition ${open ? "rotate-180" : ""}`} />
         </button>
@@ -95,7 +102,7 @@ export function PlanItemCard({ item, plan, locked }: { item: PlanItemView; plan:
                     >
                       <div className="relative mb-3 aspect-[4/5] overflow-hidden rounded-lg bg-ink/5">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={designSample(o.label)} alt={`${o.label} sample`} loading="lazy" className="h-full w-full object-cover object-top" />
+                        <img src={designSample(o.label, agent)} alt={`${o.label} sample`} loading="lazy" className="h-full w-full object-cover object-top" />
                         <span className="chip absolute bottom-2 left-2 bg-black/60 !px-2 !py-0.5 text-[10px] text-white">Sample</span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
@@ -115,8 +122,9 @@ export function PlanItemCard({ item, plan, locked }: { item: PlanItemView; plan:
             <div className="rounded-xl bg-rose-50 p-4">
               <p className="text-sm font-semibold text-rose-800">I need {item.needs ?? "a few details"} for this one.</p>
               <p className="mt-0.5 text-xs text-rose-700/80">
-                Paste the listing link and a link to your footage or photos (Drive, Dropbox, iCloud). No listing this week? Swap it below. If
-                nothing comes in by the deadline, I&apos;ll make it a video you don&apos;t need a listing for.
+                {item.contentType === "footage-edit"
+                  ? "Paste a link to your clips (Drive, Dropbox, iCloud) and tell me what the video should say. If nothing comes in by the deadline, I'll drop it and your credits come back."
+                  : "Paste the listing link and a link to your footage or photos (Drive, Dropbox, iCloud). No listing this week? Swap it below. If nothing comes in by the deadline, I'll make it a video you don't need a listing for."}
               </p>
               {editable && (
                 <form
@@ -126,7 +134,7 @@ export function PlanItemCard({ item, plan, locked }: { item: PlanItemView; plan:
                     run(() => provideInput(item.id, input), () => setInput(""));
                   }}
                 >
-                  <input value={input} onChange={(e) => setInput(e.target.value)} className="input flex-1 !bg-white" placeholder="realtor.ca/… and drive.google.com/…" />
+                  <input value={input} onChange={(e) => setInput(e.target.value)} className="input flex-1 !bg-white" placeholder={item.contentType === "footage-edit" ? "drive.google.com/…" : "realtor.ca/… and drive.google.com/…"} />
                   <button className="btn-primary !py-2.5 text-sm" disabled={pending || !input.trim()}>
                     <Send size={15} /> Send
                   </button>
@@ -196,7 +204,7 @@ export function PlanItemCard({ item, plan, locked }: { item: PlanItemView; plan:
                 });
               }}
             >
-              <textarea className="input min-h-[80px]" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What should change? e.g. Mention the new LRT stop, shorter intro." maxLength={1000} autoFocus />
+              <textarea className="input min-h-[80px]" value={note} onChange={(e) => setNote(e.target.value)} placeholder={agent.audience === "broker" ? "What should change? e.g. Mention self-employed clients, shorter intro." : "What should change? e.g. Mention the new LRT stop, shorter intro."} maxLength={1000} autoFocus />
               <div className="flex gap-2">
                 <button className="btn-primary !py-2.5 text-sm" disabled={pending || !note.trim()}>
                   <Send size={15} /> Send to the team

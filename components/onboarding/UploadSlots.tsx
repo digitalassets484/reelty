@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { FileUpload } from "@/components/dashboard/FileUpload";
 import { slotsFor } from "@/lib/onboarding";
+import type { Audience } from "@/lib/audience";
 import type { UploadKind } from "@/lib/uploads";
 import { Check, FileVideo, Image as ImageIcon, Mic } from "lucide-react";
 
@@ -13,12 +14,14 @@ export type FileState = Record<UploadKind, string | null>;
 export function UploadSlots({
   agentId,
   plan,
+  audience,
   files,
   storageEnabled,
   preview = false,
 }: {
   agentId: string;
   plan: string;
+  audience?: Audience;
   files: FileState;
   storageEnabled: boolean;
   preview?: boolean;
@@ -26,7 +29,7 @@ export function UploadSlots({
   const router = useRouter();
   return (
     <div className="space-y-4">
-      {slotsFor(plan).map((s) => {
+      {slotsFor(plan, audience).map((s) => {
         const url = files[s.kind];
         const Icon = s.kind === "voice-sample" ? Mic : s.kind.endsWith("clip") ? FileVideo : ImageIcon;
         return (

@@ -10,6 +10,7 @@
 //   live           dashboard open. First prompt: connect their socials.
 
 import type { UploadKind } from "./uploads";
+import { audienceForRole, BROKER_ROLE, type Audience } from "./audience";
 
 export type OnboardingStage = "questionnaire" | "setup" | "live";
 
@@ -25,16 +26,24 @@ export type Field = {
   required?: boolean;
   /** Only shown on these plans. Omitted = every plan. */
   plans?: ("Starter" | "Growth" | "Pro")[];
+  /** Only asked of this audience. Omitted = everyone. */
+  audience?: Audience;
+  /** Wording and options for mortgage brokers, where they differ. */
+  broker?: Partial<Pick<Field, "label" | "hint" | "placeholder" | "options" | "required">>;
 };
 
 export type Step = {
   key: string;
   title: string;
   intro: string;
+  broker?: { title?: string; intro?: string };
   fields: Field[];
 };
 
-export const ROLES = ["Realtor", "Mortgage broker", "Home builder", "Other"];
+export const ROLES = ["Realtor", BROKER_ROLE, "Home builder", "Other"];
+
+/** What brokers can focus on. Topics in lib/broker.ts match these names. */
+const BROKER_FOCUS = ["Renewals", "First-time buyers", "Refinancing and equity", "Self-employed borrowers", "Debt consolidation", "Realtor partners", "Investors", "New construction", "Newcomers", "Commercial", "FHA and VA loans (US)"];
 
 export const SOCIAL_FIELDS: { key: string; platform: string; label: string; placeholder: string }[] = [
   { key: "instagram", platform: "instagram", label: "Instagram", placeholder: "@yourhandle" },
@@ -52,13 +61,15 @@ export const STEPS: Step[] = [
     fields: [
       { key: "displayName", label: "Your name on your content", type: "text", required: true, placeholder: "Peter", hint: "How you introduce yourself on camera. A first name is fine." },
       { key: "role", label: "What do you do?", type: "select", required: true, options: ROLES },
-      { key: "brokerage", label: "Brokerage or company", type: "text", required: true, placeholder: "e.g. lpt realty" },
-      { key: "tagline", label: "Your tagline or sign-off", type: "text", placeholder: "e.g. Your new build guy", hint: "The line you end videos with. Leave blank and we'll suggest one." },
+      { key: "brokerage", label: "Brokerage or company", type: "text", required: true, placeholder: "e.g. lpt realty", broker: { label: "Mortgage brokerage", placeholder: "Your brokerage's registered name" } },
+      { key: "licensedName", label: "Your name as it appears on your licence", type: "text", required: true, audience: "broker", placeholder: "First and last name", hint: "Regulators ask for your registered name on your posts." },
+      { key: "licence", label: "Licence or NMLS numbers", type: "text", required: true, audience: "broker", placeholder: "Your number, and your brokerage's number", hint: "Written the way they should appear on your posts. For example: Lic. M00000000 · Brokerage #00000, or NMLS #000000 · Company NMLS #000000." },
+      { key: "tagline", label: "Your tagline or sign-off", type: "text", placeholder: "e.g. Your new build guy", broker: { placeholder: "e.g. Your renewal guide" }, hint: "The line you end videos with. Leave blank and we'll suggest one." },
       { key: "phone", label: "Phone number for your posts", type: "text", placeholder: "403-555-0123" },
       { key: "publicEmail", label: "Email for your posts", type: "text", placeholder: "you@yourbrokerage.com" },
       { key: "website", label: "Website or booking link", type: "text", placeholder: "https://" },
       { key: "years", label: "Years in the business", type: "select", options: ["Under 1", "1 to 3", "3 to 5", "5 to 10", "10+"] },
-      { key: "disclaimer", label: "Anything your brokerage or regulator requires on every post?", type: "textarea", placeholder: "Licence number, brokerage name, \"Not intended to solicit buyers or sellers currently under contract\"…", hint: "We add it to every caption so you stay compliant." },
+      { key: "disclaimer", label: "Anything your brokerage or regulator requires on every post?", type: "textarea", placeholder: "Licence number, brokerage name, \"Not intended to solicit buyers or sellers currently under contract\"…", hint: "We add it to every caption so you stay compliant.", broker: { placeholder: "Any extra line your regulator or brokerage wants, word for word", hint: "We add it under your name, brokerage and licence numbers on every caption." } },
     ],
   },
   {
@@ -71,9 +82,9 @@ export const STEPS: Step[] = [
       { key: "country", label: "Country", type: "select", required: true, options: ["Canada", "United States"] },
       { key: "timezone", label: "Time zone", type: "select", required: true, options: [] /* filled from lib/zone TIMEZONES */ },
       { key: "areas", label: "Neighbourhoods and communities you serve", type: "textarea", placeholder: "Seton, Mahogany, Cochrane, Airdrie…" },
-      { key: "board", label: "Your local real estate board", type: "text", placeholder: "e.g. CREB, TRREB, GVR", hint: "Market numbers in your videos always come from your board or local news, never from us." },
-      { key: "niches", label: "What do you focus on?", type: "multi", required: true, options: ["New builds", "Resale", "Luxury", "First-time buyers", "Investors", "Condos", "Acreages and rural", "Relocation", "Downsizers", "Pre-construction", "Mortgages and refinancing", "Commercial"] },
-      { key: "priceRange", label: "Typical price range", type: "select", options: ["Under $400k", "$400k to $700k", "$700k to $1M", "$1M to $2M", "$2M+", "It varies"] },
+      { key: "board", label: "Your local real estate board", type: "text", placeholder: "e.g. CREB, TRREB, GVR", hint: "Market numbers in your videos always come from your board or local news, never from us.", broker: { label: "The real estate board for your area", hint: "Housing numbers in your videos come from the board, and rate news from the central bank. Never from us." } },
+      { key: "niches", label: "What do you focus on?", type: "multi", required: true, options: ["New builds", "Resale", "Luxury", "First-time buyers", "Investors", "Condos", "Acreages and rural", "Relocation", "Downsizers", "Pre-construction", "Mortgages and refinancing", "Commercial"], broker: { options: BROKER_FOCUS } },
+      { key: "priceRange", label: "Typical price range", type: "select", audience: "realtor", options: ["Under $400k", "$400k to $700k", "$700k to $1M", "$1M to $2M", "$2M+", "It varies"] },
     ],
   },
   {
@@ -81,10 +92,10 @@ export const STEPS: Step[] = [
     title: "Your clients",
     intro: "So every script talks to the people you actually want to work with.",
     fields: [
-      { key: "idealClient", label: "Describe your ideal client", type: "textarea", required: true, placeholder: "Young families moving up from a condo into their first new build, both working, want a good school nearby…" },
-      { key: "faqs", label: "The 3 questions clients ask you most", type: "textarea", required: true, placeholder: "1. Do I need a realtor to buy from a builder?\n2. …" },
-      { key: "different", label: "What makes you different from other agents?", type: "textarea", placeholder: "What clients say about you, your background, what you do that others don't." },
-      { key: "story", label: "A client story you're proud of", type: "textarea", placeholder: "Short is fine. We turn these into story videos (names left out)." },
+      { key: "idealClient", label: "Describe your ideal client", type: "textarea", required: true, placeholder: "Young families moving up from a condo into their first new build, both working, want a good school nearby…", broker: { placeholder: "Families whose renewal is coming up in the next year, and first-time buyers who think they can't qualify…" } },
+      { key: "faqs", label: "The 3 questions clients ask you most", type: "textarea", required: true, placeholder: "1. Do I need a realtor to buy from a builder?\n2. …", broker: { placeholder: "1. Should I just sign with my bank?\n2. How much can I borrow?\n3. …" } },
+      { key: "different", label: "What makes you different from other agents?", type: "textarea", broker: { label: "What makes you different from the bank, and from other brokers?" }, placeholder: "What clients say about you, your background, what you do that others don't." },
+      { key: "story", label: "A client story you're proud of", type: "textarea", placeholder: "Short is fine. We turn these into story videos (names left out).", broker: { hint: "Only share what your client is fine with. We leave names out." } },
       { key: "languages", label: "Languages you work in", type: "text", placeholder: "English, Punjabi…" },
     ],
   },
@@ -95,9 +106,9 @@ export const STEPS: Step[] = [
     fields: [
       { key: "tone", label: "Your tone (pick up to 3)", type: "multi", required: true, options: ["Friendly", "Professional", "Bold", "Funny", "Luxury", "Educational", "Straight-talking", "Calm and reassuring"] },
       { key: "camera", label: "How do you feel about being on camera?", type: "select", required: true, options: ["Put me on camera", "Sometimes, mix it up", "Prefer faceless content"] },
-      { key: "topics", label: "Topics you love talking about", type: "textarea", placeholder: "Builder incentives, upgrades worth paying for, life in the suburbs…" },
+      { key: "topics", label: "Topics you love talking about", type: "textarea", placeholder: "Builder incentives, upgrades worth paying for, life in the suburbs…", broker: { placeholder: "Renewals, self-employed income, why the lowest payment isn't always the cheapest loan…" } },
       { key: "avoid", label: "Anything we should never say or post?", type: "textarea", placeholder: "No politics, no dancing, never mention competitor brokerages…" },
-      { key: "admire", label: "Accounts whose content you like", type: "textarea", placeholder: "@someagent, @anotheragent" },
+      { key: "admire", label: "Accounts whose content you like", type: "textarea", placeholder: "@someagent, @anotheragent", broker: { placeholder: "@somebroker, @anotherbroker" } },
       { key: "brandPrimary", label: "Main brand colour", type: "color" },
       { key: "brandSecondary", label: "Second brand colour", type: "color" },
     ],
@@ -105,11 +116,12 @@ export const STEPS: Step[] = [
   {
     key: "socials",
     title: "Socials and listings",
+    broker: { title: "Your socials" },
     intro: "Your handles go on your posts. You'll connect the accounts once your dashboard opens.",
     fields: [
       ...SOCIAL_FIELDS.map((s) => ({ key: s.key, label: s.label, type: "text" as const, placeholder: s.placeholder })),
-      { key: "keyword", label: "A comment keyword for leads", type: "text", placeholder: "e.g. HOME", hint: "When someone comments it, they get an automatic reply and land in your Leads.", plans: ["Growth", "Pro"] },
-      { key: "listings", label: "Where can we see your current listings?", type: "text", placeholder: "Your website or MLS profile link" },
+      { key: "keyword", label: "A comment keyword for leads", type: "text", placeholder: "e.g. HOME", broker: { placeholder: "e.g. RENEW" }, hint: "When someone comments it, they get an automatic reply and land in your Leads.", plans: ["Growth", "Pro"] },
+      { key: "listings", label: "Where can we see your current listings?", type: "text", audience: "realtor", placeholder: "Your website or MLS profile link" },
       { key: "ownFootage", label: "Do you film your own clips?", type: "select", options: ["Often, I'll send clips", "Sometimes", "Never, make it all for me"] },
     ],
   },
@@ -179,12 +191,30 @@ export const UPLOAD_SLOTS: UploadSlot[] = [
   },
 ];
 
-export function slotsFor(plan: string): UploadSlot[] {
-  return UPLOAD_SLOTS.filter((s) => !s.plans || s.plans.includes(plan as "Starter"));
+export function slotsFor(plan: string, audience: Audience = "realtor"): UploadSlot[] {
+  return UPLOAD_SLOTS.filter((s) => !s.plans || s.plans.includes(plan as "Starter")).map((s) =>
+    audience === "broker" && s.script ? { ...s, script: s.script.replace("a buyer or seller", "someone buying or renewing") } : s,
+  );
 }
 
-export function fieldsFor(step: Step, plan: string): Field[] {
-  return step.fields.filter((f) => !f.plans || f.plans.includes(plan as "Starter"));
+/** The step's title and intro in this client's wording. */
+export function stepText(step: Step, audience: Audience): { title: string; intro: string } {
+  return { title: step.title, intro: step.intro, ...(audience === "broker" ? step.broker : {}) };
+}
+
+/** The questions this client sees, in their wording. */
+export function fieldsFor(step: Step, plan: string, audience: Audience = "realtor"): Field[] {
+  return step.fields
+    .filter((f) => (!f.plans || f.plans.includes(plan as "Starter")) && (!f.audience || f.audience === audience))
+    .map((f) => (audience === "broker" && f.broker ? { ...f, ...f.broker } : f));
+}
+
+/** Drop focus picks that belong to the other audience, after someone changes their role. */
+export function matchFocusToRole(a: Answers): Answers {
+  if (!Array.isArray(a.niches)) return a;
+  const field = STEPS.flatMap((s) => s.fields).find((f) => f.key === "niches")!;
+  const options = (audienceForRole(a.role) === "broker" && field.broker?.options) || field.options!;
+  return { ...a, niches: a.niches.filter((n) => options.includes(n)) };
 }
 
 export type Answers = Record<string, string | string[]>;
@@ -201,8 +231,9 @@ export function cleanAnswers(raw: unknown, timezones: readonly string[]): Answer
       if (v === undefined || v === null) continue;
       if (f.type === "multi") {
         const arr = Array.isArray(v) ? v.map(String) : [];
-        const allowed = arr.filter((x) => f.options!.includes(x));
-        out[f.key] = Array.from(new Set(allowed)).slice(0, f.key === "tone" ? 3 : f.options!.length);
+        const options = [...f.options!, ...(f.broker?.options ?? [])];
+        const allowed = arr.filter((x) => options.includes(x));
+        out[f.key] = Array.from(new Set(allowed)).slice(0, f.key === "tone" ? 3 : options.length);
       } else if (f.type === "select") {
         const options = f.key === "timezone" ? timezones : f.options!;
         const s = String(v);
@@ -226,8 +257,9 @@ export function answerText(v: string | string[] | undefined): string {
 /** Required questions still empty, as labels. */
 export function missingRequired(answers: Answers, plan: string): string[] {
   const out: string[] = [];
+  const audience = audienceForRole(answers.role);
   for (const step of STEPS) {
-    for (const f of fieldsFor(step, plan)) {
+    for (const f of fieldsFor(step, plan, audience)) {
       if (f.required && !answerText(answers[f.key])) out.push(f.label);
     }
   }

@@ -1,3 +1,5 @@
+import { audienceOf, type Audience } from "./audience";
+import { brokerLicence } from "./broker";
 import { prisma } from "./db";
 import type { ContentItem, SocialAccount, WeeklyScript } from "./mock-data";
 import { ensureWeekPlan, creditSummary, needsYou, type CreditSummary, type NeedsYou } from "./assistant";
@@ -73,6 +75,11 @@ export type AccountView = {
   /** Instagram (or first) social handle, shown on picture posts. */
   handle: string;
   brand: { primary: string; secondary: string; logoLabel: string };
+  /** Realtor or mortgage broker: decides content types, wording and samples. */
+  audience: Audience;
+  /** Mortgage brokers only: shown on posts. */
+  licensedName: string;
+  licence: string;
   city: string;
   country: string;
   timezone: string;
@@ -123,6 +130,7 @@ export async function getDashboardData(agentId: string): Promise<DashboardData |
   });
   if (!agent) return null;
   const lockLabel = formatLocal(lock, tz, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const audience = audienceOf(agent);
   const connectedSocials = agent.socials.filter((s) => s.connected).length;
 
   return {
@@ -147,6 +155,8 @@ export async function getDashboardData(agentId: string): Promise<DashboardData |
         agent.socials.find((s) => s.handle.startsWith("@"))?.handle ||
         "",
       brand: { primary: agent.brandPrimary, secondary: agent.brandSecondary, logoLabel: agent.logoLabel },
+      audience,
+      ...(({ licensedName, licence }) => ({ licensedName, licence }))(brokerLicence(agent)),
       city: agent.city,
       country: agent.country,
       timezone: tz,
@@ -177,12 +187,12 @@ export async function getDashboardData(agentId: string): Promise<DashboardData |
       hook: w.hook,
       caption: w.caption,
     })),
-    plan: planDef(agent.plan),
+    plan: planDef(agent.plan, audience),
     week: {
       lockAt: lock.toISOString(),
       lockLabel,
       stage: stageAt(now, tz),
-      items: sortPlan(agent.planItems, planDef(agent.plan).mandatory).map((i) => ({
+      items: sortPlan(agent.planItems, planDef(agent.plan, audience).mandatory).map((i) => ({
         id: i.id,
         slot: i.slot,
         contentType: i.contentType,

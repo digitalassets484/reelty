@@ -19,7 +19,7 @@ const statusStyles: Record<string, string> = {
 const FILTERS = ["all", "video", "picture"] as const;
 
 export default function LibraryPage() {
-  const { content } = useDashboard();
+  const { agent, content } = useDashboard();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [active, setActive] = useState<ContentItem | null>(null);
 
@@ -55,7 +55,7 @@ export default function LibraryPage() {
                 ) : (
                   <>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={sampleImage(`${item.typeLabel} ${item.title}`, item.kind)} alt="" loading="lazy" className={`h-full w-full object-cover ${item.kind === "picture" ? "object-center" : "object-top"}`} />
+                    <img src={sampleImage(`${item.typeLabel} ${item.title}`, item.kind, agent)} alt="" loading="lazy" className={`h-full w-full object-cover ${item.kind === "picture" ? "object-center" : "object-top"}`} />
                     <span className="chip absolute bottom-3 left-3 bg-black/55 !px-2 !py-0.5 text-[10px] text-white">
                       {item.kind === "video" ? <Video size={11} /> : <ImageIcon size={11} />} Sample image
                     </span>
@@ -80,6 +80,7 @@ export default function LibraryPage() {
 }
 
 function DetailDrawer({ item, onClose }: { item: ContentItem; onClose: () => void }) {
+  const { agent } = useDashboard();
   const [scheduled, setScheduled] = useState(item.status === "scheduled" || item.status === "posted");
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-ink/40" onClick={onClose}>
@@ -99,7 +100,7 @@ function DetailDrawer({ item, onClose }: { item: ContentItem; onClose: () => voi
         ) : (
           <div className="relative mt-4 flex aspect-video items-center justify-center overflow-hidden rounded-2xl bg-ink/5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={item.imageUrl || sampleImage(`${item.typeLabel} ${item.title}`, item.kind)} alt="" className="h-full w-full object-cover object-top" />
+            <img src={item.imageUrl || sampleImage(`${item.typeLabel} ${item.title}`, item.kind, agent)} alt="" className="h-full w-full object-cover object-top" />
           </div>
         )}
 
