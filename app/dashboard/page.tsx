@@ -162,7 +162,7 @@ export default function TodayPage() {
               {week.items.map((i) => (
                 <li key={i.id} className="flex items-center gap-3 rounded-xl p-2 hover:bg-ink/[0.02]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={sampleImage(i.contentType)} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-lg object-cover object-top ring-1 ring-ink/10" />
+                  <img src={sampleImage(i.contentType, undefined, agent)} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-lg object-cover object-top ring-1 ring-ink/10" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-ink">{i.title}</div>
                     <div className="text-xs text-ink/45">

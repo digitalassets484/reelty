@@ -3,12 +3,23 @@
 // Server only.
 import type { Agent, PlanItem } from "@prisma/client";
 import { prisma } from "./db";
-import { scriptProvider } from "./integrations";
-import { MockClaude } from "./integrations/claude";
 import { assistantText } from "./integrations/assistant";
-import { CONTENT_TYPES, creditsFor, planDef, canOrder, type ContentTypeKey } from "./plans";
+import { contentType, creditsFor, planDef, canOrder, type ContentTypeKey } from "./plans";
 import { nextLock, safeZone, zonedParts } from "./zone";
-import { clientBrief } from "./onboarding";
+import { answerText, clientBrief, parseAnswers } from "./onboarding";
+import { audienceOf, type Audience } from "./audience";
+import {
+  BROKER_MARKET_TOPICS,
+  BROKER_MOMENT_TOPICS,
+  BROKER_QUESTION_TOPICS,
+  brokerDesignOptions,
+  brokerLicence,
+  brokerRules,
+  brokerTopics,
+  countryOf,
+} from "./broker";
+import { writeScriptFor } from "./script-writer";
+import { BRAND } from "./brand";
 
 // ── Credits ────────────────────────────────────────────────────────────────
 
@@ -82,7 +93,7 @@ function holidaySoon(lock: Date, country: string): string | null {
 
 function designOptions(lock: Date, agent: Agent) {
   const holiday = holidaySoon(lock, agent.country);
-  const opts = [
+  const opts = audienceOf(agent) === "broker" ? brokerDesignOptions(agent.country) : [
     { label: "Seller tip carousel", note: "3 slides, your headshot + logo on the last slide" },
     { label: "Local market snapshot", note: `${agent.city} numbers in your brand colours` },
     { label: "Buyer myth vs. fact", note: "Bold quote card with your contact details" },
@@ -91,28 +102,8 @@ function designOptions(lock: Date, agent: Agent) {
   return opts;
 }
 
+// A slow AI call must never hold up the agent's page: fall back after 7s.
 const SCRIPT_TIMEOUT_MS = 7000;
-
-async function writeScript(agent: Agent, videoType: string, inputs: Record<string, string>) {
-  const req = {
-    videoType,
-    brokerage: agent.brokerage || "your brokerage",
-    agentName: agent.name,
-    inputs,
-    area: `${agent.city}, ${agent.country === "US" ? "USA" : "Canada"}`,
-    clientBrief: clientBrief(agent.onboarding) || undefined,
-  };
-  try {
-    // A slow AI call must never hold up the agent's page: fall back after 7s.
-    return await Promise.race([
-      scriptProvider.write(req),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("script timeout")), SCRIPT_TIMEOUT_MS)),
-    ]);
-  } catch (e) {
-    console.error("[assistant] script provider failed, using mock:", e);
-    return new MockClaude().write(req);
-  }
-}
 
 type Draft = Omit<PlanItem, "id" | "agentId" | "createdAt" | "updatedAt" | "weekOf">;
 
@@ -134,7 +125,8 @@ async function draftFor(
   prompt?: string,
   used: Set<string> = new Set(),
 ): Promise<Draft> {
-  const def = CONTENT_TYPES[type];
+  const audience = audienceOf(agent);
+  const def = contentType(type, audience)!;
   const credits = creditsFor(type, agent.plan);
   const niche = (agent.niche || "real estate").toLowerCase();
   const wk = weekIndex(lock);
@@ -179,6 +171,11 @@ async function draftFor(
     videoType = "video-agent";
     inputs = { prompt };
     title = cap(prompt, 60);
+  } else if (audience === "broker") {
+    const b = brokerInputs(agent, type, wk + n, used);
+    inputs = b.inputs;
+    title = b.title;
+    source = b.source;
   } else if (type === "local-update") {
     const fill = (x: string) => x.replaceAll("{city}", agent.city);
     const t = pickTopic(LOCAL_TOPICS, wk + n, (x) => fill(x.title), used);
@@ -200,8 +197,50 @@ async function draftFor(
     title = cap(fill(t.topic), 70);
   }
 
-  const s = await writeScript(agent, videoType, inputs);
-  return { ...base, title, hook: s.hook, script: s.script, caption: s.caption, onScreen: s.onScreen ?? "", source };
+  used.add(title);
+  const s = await writeScriptFor(agent, videoType, inputs, SCRIPT_TIMEOUT_MS);
+  return { ...base, title, hook: s.hook, script: s.script, caption: s.caption, onScreen: s.onScreen ?? "", source: [s.notice, source].filter(Boolean).join(" ") };
+}
+
+/** What a mortgage broker's weekly video is about. Topics live in lib/broker.ts. */
+function brokerInputs(agent: Agent, type: ContentTypeKey, turn: number, used: Set<string>): { inputs: Record<string, string>; title: string; source: string } {
+  const answers = parseAnswers(agent.onboarding);
+  const ownKeyword = answerText(answers.keyword);
+  const bank = countryOf(agent.country) === "US" ? "the Federal Reserve" : "the Bank of Canada";
+
+  if (type === "breaking-news") {
+    return {
+      inputs: {
+        area: agent.city,
+        topic: `There's a story making headlines in ${agent.city} this week, and it matters if you have a mortgage`,
+        facts: "[This week's top local story goes here, checked against the news before production.]",
+        take: "Before you change anything, find out whether it touches your payment or your next move",
+        keyword: ownKeyword,
+      },
+      title: `${agent.city} news for homeowners`,
+      source: `Picked from this week's ${agent.city} news. We confirm the story is current before production.`,
+    };
+  }
+  if (type === "market-update") {
+    return {
+      inputs: { area: agent.city, take: "Prices decide how much you need to borrow, and how fast homes sell decides how ready your financing has to be", keyword: ownKeyword },
+      title: `${agent.city} housing numbers this month`,
+      source: "We add this month's numbers from the local real estate board before production.",
+    };
+  }
+  const list = type === "local-update" ? BROKER_MARKET_TOPICS : type === "client-moment" ? BROKER_MOMENT_TOPICS : BROKER_QUESTION_TOPICS;
+  const focus = Array.isArray(answers.niches) ? answers.niches : [];
+  const t = pickTopic(brokerTopics(list, { country: agent.country, city: agent.city, focus }), turn, (x) => x.title, used);
+  return {
+    inputs: { topic: t.topic, angle: t.angle, area: agent.city, keyword: ownKeyword || t.keyword },
+    title: t.title,
+    source:
+      type === "local-update"
+        ? `Rate news from ${bank}, housing numbers from the local real estate board. We check every fact before production.`
+        : type === "client-moment"
+          ? "Told as a common situation, not a real client. Have a client story you're allowed to share? Ask for changes and I'll use it."
+          : "",
+  };
 }
 
 function cap(s: string, n: number) {
@@ -216,8 +255,9 @@ export async function ensureWeekPlan(agent: Agent, now = new Date()): Promise<Da
   const existing = await prisma.planItem.count({ where: { agentId: agent.id, weekOf: lock } });
   if (existing > 0) return lock;
 
-  const mandatory = planDef(agent.plan).mandatory;
-  const drafts = await Promise.all(mandatory.map((t, i) => draftFor(agent, t, "mandatory", lock, i)));
+  const mandatory = planDef(agent.plan, audienceOf(agent)).mandatory;
+  const used = new Set<string>(); // so two videos in one week never share a topic
+  const drafts = await Promise.all(mandatory.map((t, i) => draftFor(agent, t, "mandatory", lock, i, undefined, used)));
   // Re-check: another request may have created the plan while we drafted.
   if ((await prisma.planItem.count({ where: { agentId: agent.id, weekOf: lock } })) > 0) return lock;
   await prisma.planItem.createMany({ data: drafts.map((d) => ({ ...d, agentId: agent.id, weekOf: lock })) });
@@ -243,7 +283,25 @@ export type Interpretation = {
   title: string;
 };
 
-export function interpret(prompt: string, plan: string): Interpretation {
+/** Same idea for mortgage brokers: no listings, tours or CMAs, and rate words mean a rate update. */
+function interpretBroker(prompt: string, plan: string): Interpretation {
+  const p = prompt.toLowerCase().trim();
+  const says = (re: RegExp) => re.test(p);
+  if (says(/\bfootage\b|\bmy clips?\b|raw video|\bedit my\b|\bcut my\b|\bi filmed\b/)) {
+    return { kind: "footage-edit", contentType: "footage-edit", title: "Edit your footage" };
+  }
+  const asks = /\?$/.test(p) || /^(how|what|when|why|where|who|can|do|does|is|are|should|will)\b/.test(p);
+  if (asks && !says(/\b(make|create|script|film|record|write|post|design)\b/)) return { kind: "question", contentType: null, title: "Question" };
+  if (says(/\b(picture|graphic|flyer|quote|holiday|design|carousel|checklist|image)\b|^post\b|\bpost (for|about|to|that)\b/)) return { kind: "picture", contentType: "picture", title: "Picture post" };
+  if (says(/\bbreaking\b|\bnews\b/)) return { kind: "video", contentType: "breaking-news", title: "Breaking news" };
+  if (says(/\bhousing numbers\b|\bmarket (update|report|numbers|stats)\b|\bbenchmark\b/)) return { kind: "video", contentType: "market-update", title: "Local housing numbers" };
+  if (says(/\brate (update|decision|announcement|change|cut|hike)s?\b|\bbank of canada\b|\bthe fed\b/)) return { kind: "video", contentType: "local-update", title: "Rate update" };
+  if (says(/\bclient (story|moment)\b|\bstory about\b/)) return { kind: "video", contentType: "client-moment", title: "Client moment" };
+  return { kind: "video", contentType: canOrder("avatar", plan, "broker") ? "avatar" : "voiceover", title: "Video" };
+}
+
+export function interpret(prompt: string, plan: string, audience: Audience = "realtor"): Interpretation {
+  if (audience === "broker") return interpretBroker(prompt, plan);
   const p = prompt.toLowerCase();
   const has = (...words: string[]) => words.some((w) => p.includes(w));
   const pick = (t: ContentTypeKey, fallback: ContentTypeKey): ContentTypeKey => (canOrder(t, plan) ? t : fallback);
@@ -270,11 +328,14 @@ export function interpret(prompt: string, plan: string): Interpretation {
 }
 
 function vaSystem(agent: Agent) {
-  const plan = planDef(agent.plan);
-  return `You are Reelty, a virtual assistant for real estate agent ${agent.name} (${agent.brokerage || "brokerage not set"}) in ${agent.city}, ${agent.country === "US" ? "USA" : "Canada"}. Niche: ${agent.niche}.
-Plan: ${plan.key}, ${plan.weeklyCredits} credits a week. Each week we make: ${plan.mandatory.map((t) => CONTENT_TYPES[t].label).join(", ")}.
-Weekly cycle: scripts out Thursday/Friday, the agent reviews until Sunday 9pm their time, we produce overnight, Monday they approve posts.
-Answer in plain, friendly sentences, short. No markdown headings. Never invent market numbers: say where the number would come from (the local board) instead.${clientBrief(agent.onboarding) ? `\nAbout the agent (from their onboarding):\n${clientBrief(agent.onboarding)}` : ""}`;
+  const audience = audienceOf(agent);
+  const plan = planDef(agent.plan, audience);
+  const brief = clientBrief(agent.onboarding);
+  const broker = audience === "broker";
+  return `You are ${BRAND.name}, a virtual assistant for ${broker ? "mortgage broker" : "real estate agent"} ${agent.name} (${agent.brokerage || "brokerage not set"}) in ${agent.city}, ${agent.country === "US" ? "USA" : "Canada"}. ${broker ? "Focus" : "Niche"}: ${agent.niche}.
+Plan: ${plan.key}, ${plan.weeklyCredits} credits a week. Each week we make: ${plan.mandatory.map((t) => contentType(t, audience)!.label).join(", ")}.
+Weekly cycle: scripts out Thursday/Friday, the ${broker ? "broker" : "agent"} reviews until Sunday 9pm their time, we produce overnight, Monday they approve posts.
+Answer in plain, friendly sentences, short. No markdown headings. Never invent market numbers: say where the number would come from (${broker ? "the central bank or the local board" : "the local board"}) instead.${broker ? `\nIf they ask for post wording:\n${brokerRules(countryOf(agent.country))}` : ""}${brief ? `\nAbout the ${broker ? "broker" : "agent"} (from their onboarding):\n${brief}` : ""}`;
 }
 
 const CANNED: [RegExp, (a: Agent) => string][] = [
@@ -299,7 +360,7 @@ export async function answerQuestion(agent: Agent, prompt: string): Promise<stri
   const hit = CANNED.find(([re]) => re.test(p));
   return hit
     ? hit[1](agent)
-    : "Good question. I've passed it to the Reelty team and they'll get back to you within a business day. Meanwhile, I can make videos, picture posts, edit your footage, or prep a CMA: just ask.";
+    : `Good question. I've passed it to the ${BRAND.name} team and they'll get back to you within a business day. Meanwhile, I can ${audienceOf(agent) === "broker" ? "make videos and picture posts, or edit your footage" : "make videos, picture posts, edit your footage, or prep a CMA"}: just ask.`;
 }
 
 export async function cmaOutline(agent: Agent, prompt: string): Promise<string> {
@@ -319,7 +380,7 @@ export async function cmaOutline(agent: Agent, prompt: string): Promise<string> 
     "1. Comparables: pull 3 to 6 sales from the last 90 days within 1 km, same property type, ±15% size, ±10 years built. Add 2 to 3 active and 1 to 2 expired listings as context.",
     "2. Adjust for size, bedrooms and baths, garage, basement finish, lot and condition.",
     "3. Price range: adjusted sold comps set the range; actives show the competition; expireds show the ceiling.",
-    "4. Presentation outline: (1) About you and your results, (2) The market right now from your local board, (3) The comps and adjustments, (4) Recommended price range, (5) Your marketing plan: Reelty videos, tours, socials, (6) Next steps and timeline.",
+    "4. Presentation outline: (1) About you and your results, (2) The market right now from your local board, (3) The comps and adjustments, (4) Recommended price range, (5) Your marketing plan: videos, tours, socials, (6) Next steps and timeline.",
     "Send me the address and I'll draft the slides' wording.",
   ].join("\n");
 }
@@ -359,6 +420,9 @@ export function needsYou(input: {
   }
   if (newLeads > 0) out.push({ id: "leads", title: `${newLeads} new lead${newLeads > 1 ? "s" : ""}`, detail: "People who asked for info. A quick personal reply wins them.", href: "/dashboard/leads", urgent: true });
   if (planDef(agent.plan).avatar && agent.twinStatus === "none") out.push({ id: "twin", title: "Record your avatar clip", detail: "A short clip of you talking becomes your digital twin.", href: "/dashboard/settings" });
+  if (audienceOf(agent) === "broker" && !brokerLicence(agent).licence) {
+    out.push({ id: "licence", title: "Add your licence details", detail: "Your registered name and licence or NMLS numbers go on every post.", href: "/dashboard/settings#licence", urgent: true });
+  }
   if (!agent.logoUrl) out.push({ id: "logo", title: "Upload your logo", detail: "It goes on every design and video.", href: "/dashboard/settings" });
   return out;
 }

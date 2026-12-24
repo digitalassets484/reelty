@@ -3,6 +3,9 @@
 // Claude so every script follows the same proven structure.
 // Voice for all of them: casual, confident, concrete, never cheesy or salesy.
 
+import type { Audience } from "./audience";
+import { BROKER_TEMPLATES } from "./broker";
+
 export type Beat = { label: string; secs: string; pattern: string };
 
 export type ContentTemplate = {
@@ -108,13 +111,13 @@ export const CONTENT_TEMPLATES: Record<string, ContentTemplate> = {
   },
 };
 
-export function templateFor(videoType: string): ContentTemplate | undefined {
-  return CONTENT_TEMPLATES[videoType];
+export function templateFor(videoType: string, audience: Audience = "realtor"): ContentTemplate | undefined {
+  return (audience === "broker" ? BROKER_TEMPLATES : CONTENT_TEMPLATES)[videoType];
 }
 
 /** Plain-text version of a template, for the Claude prompt. */
-export function templateBrief(videoType: string): string {
-  const t = templateFor(videoType);
+export function templateBrief(videoType: string, audience: Audience = "realtor"): string {
+  const t = templateFor(videoType, audience);
   if (!t) return "";
   const beats = t.beats.map((b) => `- ${b.label} (${b.secs}s): ${b.pattern}`).join("\n");
   return `Length: ${t.lengthSec[0]}–${t.lengthSec[1]} seconds spoken (never over 60).

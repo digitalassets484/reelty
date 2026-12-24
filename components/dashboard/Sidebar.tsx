@@ -20,6 +20,7 @@ import {
 import { useDashboard } from "@/components/DashboardProvider";
 import { Logo } from "@/components/Logo";
 import { logoutAction } from "@/app/actions";
+import { ASSISTANT_LABEL } from "@/lib/brand";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; badge?: "needs" | "week" | "leads" };
 
@@ -29,7 +30,7 @@ const GROUPS: { title?: string; items: NavItem[] }[] = [
     items: [
       { href: "/dashboard", label: "Today", icon: Sun, badge: "needs" },
       { href: "/dashboard/week", label: "This week", icon: ListChecks, badge: "week" },
-      { href: "/dashboard/assistant", label: "Ask Reelty", icon: MessageCircle },
+      { href: "/dashboard/assistant", label: ASSISTANT_LABEL, icon: MessageCircle },
       { href: "/dashboard/leads", label: "Leads", icon: Users, badge: "leads" },
     ],
   },

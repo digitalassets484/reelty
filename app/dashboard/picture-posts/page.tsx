@@ -83,12 +83,24 @@ const TEMPLATES: Template[] = [
   },
 ];
 
+// Mortgage brokers: no listing cards or listing galleries, and their own example wording.
+const BROKER_EXAMPLES: Record<string, Record<string, string>> = {
+  quote: { quote: "Compare your options before you sign." },
+  marketing: { tag: "Mortgage question?", headline: "Talk it through before you sign", sub: "A plain answer, no pressure", cta: "DM me “MORTGAGE”" },
+  holiday: { message: "Grateful for every client who trusted me with their mortgage this year." },
+};
+const BROKER_TEMPLATES: Template[] = TEMPLATES.filter((t) => BROKER_EXAMPLES[t.id]).map((t) => ({
+  ...t,
+  fields: t.fields.map((f) => ({ ...f, placeholder: BROKER_EXAMPLES[t.id][f.key] ?? f.placeholder })),
+}));
+
 // Every post carries the agent: face, name, brokerage, handle, brand color.
 function agentParams(agent: AccountView): Record<string, string> {
+  const broker = agent.audience === "broker";
   return {
     logo: agent.brand.logoLabel,
-    agent: agent.name,
-    brokerage: agent.brokerage,
+    agent: (broker && agent.licensedName) || agent.name,
+    brokerage: broker ? [agent.brokerage, agent.licence].filter(Boolean).join(" · ") : agent.brokerage,
     handle: agent.handle,
     face: agent.headshotUrl ?? "",
     primary: agent.brand.primary,
@@ -161,12 +173,14 @@ function TemplatesMode({ agent }: { agent: AccountView }) {
   const [cardUrl, setCardUrl] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [style, setStyle] = useState<string>("bold");
+  const [error, setError] = useState("");
 
   function reset() {
     setFields({});
     setCardUrl(null);
     setSaved(false);
     setStyle("bold");
+    setError("");
   }
 
   async function generate() {
@@ -191,7 +205,9 @@ function TemplatesMode({ agent }: { agent: AccountView }) {
       .filter(([k, v]) => k !== "photo" && v)
       .map(([, v]) => v)
       .join(" · ");
-    await savePicture({ title, caption, thumb: tpl.accent, imageUrl, typeLabel: tpl.name });
+    const r = await savePicture({ title, caption, thumb: tpl.accent, imageUrl, typeLabel: tpl.name });
+    if (r.error) return setError(r.error);
+    setError("");
     setSaved(true);
     router.refresh();
   }
@@ -202,7 +218,7 @@ function TemplatesMode({ agent }: { agent: AccountView }) {
         <p className="text-sm text-ink/55">Pick a template. You fill the blanks, we render it on-brand — free.</p>
         <FaceNotice agent={agent} />
         <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {TEMPLATES.map((t) => (
+          {(agent.audience === "broker" ? BROKER_TEMPLATES : TEMPLATES).map((t) => (
             <button
               key={t.id}
               onClick={() => {
@@ -213,7 +229,7 @@ function TemplatesMode({ agent }: { agent: AccountView }) {
             >
               <div className={`relative flex aspect-square items-center justify-center overflow-hidden bg-gradient-to-br ${t.accent} text-white`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={sampleImage(t.id, "picture")} alt={`${t.name} sample`} loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top transition group-hover:scale-[1.03]" />
+                <img src={sampleImage(t.id, "picture", agent)} alt={`${t.name} sample`} loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top transition group-hover:scale-[1.03]" />
                 <span className="chip absolute bottom-3 left-3 bg-black/60 !px-2 !py-0.5 text-[10px] text-white">Sample</span>
                 {t.badge && <span className="chip absolute right-3 top-3 bg-brand text-[11px] text-white">{t.badge}</span>}
               </div>
@@ -272,7 +288,7 @@ function TemplatesMode({ agent }: { agent: AccountView }) {
               <label className="label">Photo link (optional)</label>
               <input
                 className="input"
-                placeholder="https://… (a listing or lifestyle photo)"
+                placeholder={agent.audience === "broker" ? "https://… (a lifestyle photo)" : "https://… (a listing or lifestyle photo)"}
                 value={fields.photo ?? ""}
                 onChange={(e) => {
                   setFields({ ...fields, photo: e.target.value });
@@ -355,6 +371,7 @@ function TemplatesMode({ agent }: { agent: AccountView }) {
               <Download size={18} /> Save to library
             </button>
           ))}
+        {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
       </div>
     </div>
   );
@@ -396,12 +413,13 @@ function AiMode() {
 
   async function save() {
     if (!image) return;
-    await savePicture({
+    const r = await savePicture({
       title: prompt.slice(0, 60),
       caption: prompt,
       thumb: "from-indigo-600 to-purple-700",
       imageUrl: image,
     });
+    if (r.error) return setError(r.error);
     setSaved(true);
     router.refresh();
   }

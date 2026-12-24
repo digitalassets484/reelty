@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { addPlanItem, creditSummary, ensureWeekPlan, logActivity } from "@/lib/assistant";
-import { planDef, CONTENT_TYPES, type ContentTypeKey } from "@/lib/plans";
+import { contentType, planDef, type ContentTypeKey } from "@/lib/plans";
+import { canProduce } from "@/lib/access";
+import { audienceOf } from "@/lib/audience";
+import { withBrokerLine } from "@/lib/broker";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -40,6 +43,9 @@ async function run(req: Request) {
   for (const { agentId, weekOf } of due) {
     const agent = await prisma.agent.findUnique({ where: { id: agentId } });
     if (!agent) continue;
+    // Overdue or ended: leave the week as it is. The next run picks it up once they've paid.
+    if (!canProduce(agent)) continue;
+    const audience = audienceOf(agent);
 
     // Tours still waiting on a listing become a video we can make without one.
     const waiting = await prisma.planItem.findMany({ where: { agentId, weekOf, status: "needs_input" } });
@@ -54,7 +60,7 @@ async function run(req: Request) {
       const fresh = await addPlanItem(agent, to, weekOf);
       await prisma.planItem.update({ where: { id: fresh.id }, data: { slot: w.slot, status: "approved", autoPicked: true } });
       await prisma.planItem.delete({ where: { id: w.id } });
-      await logActivity(agentId, "production", `No listing came in for your ${CONTENT_TYPES[w.contentType as ContentTypeKey]?.label.toLowerCase() ?? "tour"}, so I made it a ${CONTENT_TYPES[to].label.toLowerCase()} instead.`);
+      await logActivity(agentId, "production", `No listing came in for your ${contentType(w.contentType, audience)?.label.toLowerCase() ?? "tour"}, so I made it a ${contentType(to, audience)!.label.toLowerCase()} instead.`);
     }
 
     await prisma.planItem.updateMany({
@@ -64,7 +70,7 @@ async function run(req: Request) {
 
     const items = await prisma.planItem.findMany({ where: { agentId, weekOf, status: { in: OPEN } } });
     for (const i of items) {
-      const def = CONTENT_TYPES[i.contentType as ContentTypeKey];
+      const def = contentType(i.contentType, audience);
       let title = i.title;
       if (i.contentType === "marketing" && i.options && i.choice !== null) {
         try {
@@ -81,7 +87,8 @@ async function run(req: Request) {
           typeLabel: def?.label ?? i.contentType,
           style: i.contentType,
           status: "rendering",
-          caption: i.caption,
+          // Licence details go on every broker post, designs and hand-edited captions included.
+          caption: audience === "broker" ? withBrokerLine(i.caption, agent) : i.caption,
           platforms: "instagram,facebook",
           thumb: THUMBS[def?.kind === "picture" ? "picture" : "video"],
         },

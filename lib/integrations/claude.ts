@@ -1,3 +1,4 @@
+import { mockBrokerScript } from "../broker";
 import type { ScriptProvider, ScriptRequest, ScriptResult } from "./types";
 
 // MOCK Claude script writer.
@@ -6,6 +7,7 @@ import type { ScriptProvider, ScriptRequest, ScriptResult } from "./types";
 export class MockClaude implements ScriptProvider {
   async write(req: ScriptRequest): Promise<ScriptResult> {
     await delay(600);
+    if (req.audience === "broker") return mockBrokerScript(req);
     const i = req.inputs;
     const disclosure = `${req.agentName}, ${req.brokerage}. Not intended to solicit properties already listed.`;
 

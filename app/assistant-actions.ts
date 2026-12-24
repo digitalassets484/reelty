@@ -1,5 +1,6 @@
 "use server";
 
+import type { Agent } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSessionAgentId } from "@/lib/auth";
@@ -12,7 +13,11 @@ import {
   interpret,
   logActivity,
 } from "@/lib/assistant";
-import { CONTENT_TYPES, canOrder, creditsFor, swapsFor, type ContentTypeKey } from "@/lib/plans";
+import { canOrder, contentType, creditsFor, swapsFor, type ContentTypeKey } from "@/lib/plans";
+import { hasAccess } from "@/lib/access";
+import { audienceForRole, audienceOf, BROKER_ROLE } from "@/lib/audience";
+import { bannedClaims } from "@/lib/broker";
+import { parseAnswers } from "@/lib/onboarding";
 import { TIMEZONES, nextLock, safeZone } from "@/lib/zone";
 
 type Result = { ok: true; [k: string]: unknown } | { ok: false; error: string; needBorrow?: number };
@@ -20,7 +25,8 @@ type Result = { ok: true; [k: string]: unknown } | { ok: false; error: string; n
 async function me() {
   const id = await getSessionAgentId();
   if (!id) return null;
-  return prisma.agent.findUnique({ where: { id } });
+  const agent = await prisma.agent.findUnique({ where: { id } });
+  return agent && hasAccess(agent) ? agent : null;
 }
 
 async function myItem(agentId: string, id: string) {
@@ -84,6 +90,10 @@ export async function savePlanItem(id: string, fields: { hook?: string; script?:
   if (typeof fields.hook === "string") data.hook = fields.hook.slice(0, 500);
   if (typeof fields.script === "string") data.script = fields.script.slice(0, 5000);
   if (typeof fields.caption === "string") data.caption = fields.caption.slice(0, 2200);
+  if (audienceOf(agent) === "broker") {
+    const claims = bannedClaims(Object.values(data).join("\n"));
+    if (claims.length) return { ok: false, error: `Please reword: I can't post ${claims.join(" or ")} for a mortgage broker.` };
+  }
   await prisma.planItem.update({ where: { id }, data });
   done();
   return { ok: true };
@@ -108,7 +118,7 @@ export async function provideInput(id: string, text: string): Promise<Result> {
   const item = await myItem(agent.id, id);
   if (!item || item.status !== "needs_input" || !editable(item)) return { ok: false, error: "Nothing needed here." };
   const clean = text.trim().slice(0, 2000);
-  if (!clean) return { ok: false, error: "Paste the listing link or tell me where the footage is." };
+  if (!clean) return { ok: false, error: item.contentType === "footage-edit" ? "Tell me where the clips are." : "Paste the listing link or tell me where the footage is." };
   await prisma.planItem.update({
     where: { id },
     data: {
@@ -129,11 +139,11 @@ export async function swapPlanItem(id: string, to: ContentTypeKey): Promise<Resu
   if (!agent) return { ok: false, error: "Please log in again." };
   const item = await myItem(agent.id, id);
   if (!item || !editable(item)) return { ok: false, error: "This piece is already in production." };
-  if (!swapsFor(item.contentType as ContentTypeKey, agent.plan).some((t) => t.key === to)) return { ok: false, error: "That swap isn't available." };
+  if (!swapsFor(item.contentType as ContentTypeKey, agent.plan, audienceOf(agent)).some((t) => t.key === to)) return { ok: false, error: "That swap isn't available." };
   const fresh = await addPlanItem(agent, to, item.weekOf);
   await prisma.planItem.update({ where: { id: fresh.id }, data: { slot: item.slot } });
   await prisma.planItem.delete({ where: { id } });
-  await logActivity(agent.id, "script", `Swapped ${CONTENT_TYPES[item.contentType as ContentTypeKey]?.label ?? "a piece"} for ${CONTENT_TYPES[to].label}.`);
+  await logActivity(agent.id, "script", `Swapped ${contentType(item.contentType, audienceOf(agent))?.label ?? "a piece"} for ${contentType(to, audienceOf(agent))!.label}.`);
   done();
   return { ok: true };
 }
@@ -145,7 +155,8 @@ export async function swapPlanItem(id: string, to: ContentTypeKey): Promise<Resu
 export async function addExtra(type: ContentTypeKey, opts: { prompt?: string; borrow?: boolean } = {}): Promise<Result> {
   const agent = await me();
   if (!agent) return { ok: false, error: "Please log in again." };
-  if (!CONTENT_TYPES[type] || CONTENT_TYPES[type].kind === "help" || !canOrder(type, agent.plan)) return { ok: false, error: "Not available on your plan." };
+  const def = contentType(type, audienceOf(agent));
+  if (!def || def.kind === "help" || !canOrder(type, agent.plan, audienceOf(agent))) return { ok: false, error: "Not available on your plan." };
   const lock = await ensureWeekPlan(agent);
   const items = await prisma.planItem.findMany({ where: { agentId: agent.id, weekOf: lock } });
   const sum = creditSummary(agent, items);
@@ -158,8 +169,8 @@ export async function addExtra(type: ContentTypeKey, opts: { prompt?: string; bo
     agent.id,
     "credit",
     short > 0
-      ? `Added ${CONTENT_TYPES[type].label} (${cost} credits, ${short} borrowed from next week with your OK).`
-      : `Added ${CONTENT_TYPES[type].label} (${cost} credits).`,
+      ? `Added ${def.label} (${cost} credits, ${short} borrowed from next week with your OK).`
+      : `Added ${def.label} (${cost} credits).`,
   );
   done();
   return { ok: true, id: item.id };
@@ -184,7 +195,7 @@ export async function askAssistant(prompt: string): Promise<Result> {
   if (!agent) return { ok: false, error: "Please log in again." };
   const clean = prompt.trim().slice(0, 1500);
   if (clean.length < 3) return { ok: false, error: "Tell me a bit more." };
-  const it = interpret(clean, agent.plan);
+  const it = interpret(clean, agent.plan, audienceOf(agent));
 
   let reply: string;
   let credits = 0;
@@ -197,7 +208,7 @@ export async function askAssistant(prompt: string): Promise<Result> {
     status = "done";
   } else {
     const type = it.contentType as ContentTypeKey;
-    const def = CONTENT_TYPES[type];
+    const def = contentType(type, audienceOf(agent))!;
     credits = creditsFor(type, agent.plan);
     const lock = await ensureWeekPlan(agent);
     const items = await prisma.planItem.findMany({ where: { agentId: agent.id, weekOf: lock } });
@@ -252,15 +263,39 @@ export async function updateAssistantSettings(formData: FormData) {
   const newTz = TIMEZONES.includes(tz) ? tz : agent.timezone;
   const oldLock = nextLock(new Date(), safeZone(agent.timezone));
   const newLock = nextLock(new Date(), safeZone(newTz));
-  await prisma.agent.update({
+  // Role and licence details live with the onboarding answers.
+  const answers = parseAnswers(agent.onboarding);
+  const text = (k: string) => String(formData.get(k) ?? "").trim().slice(0, 300);
+  const role = formData.get("role") === "broker" ? BROKER_ROLE : audienceOf(agent) === "broker" ? "Realtor" : answers.role;
+  const onboarding = {
+    ...answers,
+    ...(role ? { role } : {}),
+    ...(formData.has("licence") ? { licensedName: text("licensedName"), licence: text("licence") } : {}),
+  };
+  const updated = await prisma.agent.update({
     where: { id: agent.id },
-    data: { city: city || agent.city, country, timezone: newTz },
+    data: { city: city || agent.city, country, timezone: newTz, onboarding },
   });
   // Keep this week's plan when the deadline moves to the new time zone.
   if (oldLock.getTime() !== newLock.getTime()) {
     await prisma.planItem.updateMany({ where: { agentId: agent.id, weekOf: oldLock }, data: { weekOf: newLock } });
   }
+  const roleChanged = audienceForRole(role) !== audienceOf(agent);
+  // Broker topics differ by country, so a country change needs a new plan too.
+  if (roleChanged || (audienceForRole(role) === "broker" && country !== agent.country)) await replanWeek(updated, newLock);
   done();
+}
+
+/** Write this week's plan again for a new role or country, unless they've already worked on it. */
+async function replanWeek(agent: Agent, lock: Date) {
+  const items = await prisma.planItem.findMany({ where: { agentId: agent.id, weekOf: lock } });
+  const untouched = items.every((i) => i.slot !== "extra" && !i.contentId && (i.status === "review" || i.status === "needs_input"));
+  if (!untouched) {
+    await logActivity(agent.id, "info", "Got it. You've already worked on this week's plan, so I kept it. Next week's follows your new settings.");
+    return;
+  }
+  await prisma.planItem.deleteMany({ where: { id: { in: items.map((i) => i.id) } } });
+  await ensureWeekPlan(agent);
 }
 
 export async function setAiReplies(value: boolean): Promise<Result> {

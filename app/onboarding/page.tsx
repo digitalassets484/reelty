@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { getCurrentAgent } from "@/lib/auth";
 import { confirmCheckoutSession } from "@/lib/billing";
 import { parseAnswers } from "@/lib/onboarding";
+import { hasAccess } from "@/lib/access";
+import { audienceOf } from "@/lib/audience";
 import { TIMEZONES } from "@/lib/zone";
 import { prisma } from "@/lib/db";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
@@ -12,18 +14,20 @@ export const dynamic = "force-dynamic";
 // Submitting writes the first week's plan with AI; give it room.
 export const maxDuration = 60;
 
-type Search = { session_id?: string; edit?: string; preview?: string; plan?: string; upgraded?: string; stage?: string };
+type Search = { session_id?: string; edit?: string; preview?: string; plan?: string; upgraded?: string; stage?: string; role?: string };
 
 export default async function OnboardingPage({ searchParams }: { searchParams: Search }) {
   let agent = await getCurrentAgent();
   if (!agent) redirect("/login?next=/onboarding");
 
   // Back from Stripe: confirm the payment here so the client never waits on the webhook.
-  if (searchParams.session_id && agent.onboardingStage === "live" && !agent.onboardingSubmittedAt) {
+  if (searchParams.session_id && (!hasAccess(agent) || (agent.onboardingStage === "live" && !agent.onboardingSubmittedAt))) {
     if (await confirmCheckoutSession(agent.id, searchParams.session_id)) {
       agent = (await prisma.agent.findUnique({ where: { id: agent.id } }))!;
     }
   }
+
+  if (!hasAccess(agent)) redirect(searchParams.session_id ? "/choose-plan?billing=checking" : "/choose-plan");
 
   // The owner can preview the questionnaire as a client sees it (nothing is saved).
   const preview = agent.isOwner && searchParams.preview === "1";
@@ -44,10 +48,10 @@ export default async function OnboardingPage({ searchParams }: { searchParams: S
   const storageEnabled = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
   if (preview && searchParams.stage === "setup") {
     const none: FileState = { headshot: null, logo: null, "twin-clip": null, "consent-clip": null, "voice-sample": null };
-    return <SetupWaiting agentId={agent.id} firstName={firstName} plan={plan} files={none} storageEnabled={storageEnabled} preview />;
+    return <SetupWaiting agentId={agent.id} firstName={firstName} plan={plan} audience={searchParams.role === "broker" ? "broker" : "realtor"} files={none} storageEnabled={storageEnabled} preview />;
   }
   if (!preview && agent.onboardingStage === "setup" && searchParams.edit !== "1") {
-    return <SetupWaiting agentId={agent.id} firstName={firstName} plan={plan} files={files} storageEnabled={storageEnabled} />;
+    return <SetupWaiting agentId={agent.id} firstName={firstName} plan={plan} audience={audienceOf(agent)} files={files} storageEnabled={storageEnabled} />;
   }
 
   return (

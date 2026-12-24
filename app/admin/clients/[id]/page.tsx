@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getClientDetail } from "@/lib/admin";
 import { PLANS, platformLabel } from "@/lib/mock-data";
-import { setClientPlan, resetClientCredits, openClientDashboard } from "@/app/admin-actions";
+import { setClientPlan, resetClientCredits, grantAccess, openClientDashboard } from "@/app/admin-actions";
+import { audienceForRole } from "@/lib/audience";
 import { STEPS, answerText, fieldsFor, parseAnswers } from "@/lib/onboarding";
 import { ArrowLeft, RotateCcw } from "lucide-react";
 
@@ -48,7 +49,7 @@ export default async function ClientDetail({ params }: { params: { id: string } 
                 return (
                   <div key={p.id} className={`rounded-2xl p-4 ring-1 ${current ? "bg-ink text-white ring-ink" : "bg-ink/[0.02] text-ink ring-ink/10"}`}>
                     <div className="font-bold">{p.name}</div>
-                    <div className={`text-sm ${current ? "text-white/60" : "text-ink/50"}`}>${p.price}/mo · {p.videos}</div>
+                    <div className={`text-sm ${current ? "text-white/60" : "text-ink/50"}`}>${p.price}/mo · {p.weeklyCredits} cr/wk</div>
                     {current ? (
                       <div className="mt-3 chip bg-white/15 text-white">Current</div>
                     ) : (
@@ -63,7 +64,7 @@ export default async function ClientDetail({ params }: { params: { id: string } 
             <div className="mt-5 flex items-center justify-between rounded-xl bg-ink/[0.03] p-4 ring-1 ring-ink/5">
               <div>
                 <div className="text-sm font-semibold text-ink">{c.creditsUsed} / {c.creditsTotal} credits used</div>
-                <div className="text-xs text-ink/45">Resets monthly.</div>
+                <div className="text-xs text-ink/45">New credits every Sunday at 9 pm. Unused credits roll over.</div>
               </div>
               <form action={resetClientCredits.bind(null, c.id)}>
                 <button className="btn-ghost !py-2 text-sm"><RotateCcw size={15} /> Reset</button>
@@ -177,7 +178,12 @@ function Onboarding({ c }: { c: Detail }) {
               : ""}
           </p>
         </div>
-        {c.onboardingStage === "setup" && (
+        {(c.billingStatus === "unpaid" || c.billingStatus === "canceled") && (
+          <form action={grantAccess.bind(null, c.id)}>
+            <button className="btn-ghost !py-2 text-sm">Not paying. Let them in anyway</button>
+          </form>
+        )}
+        {c.billingStatus === "active" && c.onboardingStage === "setup" && (
           <form action={openClientDashboard.bind(null, c.id)}>
             <button className="btn-primary !py-2 text-sm">GHL ready: open their dashboard</button>
           </form>
@@ -188,7 +194,7 @@ function Onboarding({ c }: { c: Detail }) {
       ) : (
         <div className="mt-4 space-y-5">
           {STEPS.map((step) => {
-            const rows = fieldsFor(step, c.plan).filter((f) => answerText(answers[f.key]));
+            const rows = fieldsFor(step, c.plan, audienceForRole(answers.role)).filter((f) => answerText(answers[f.key]));
             if (!rows.length) return null;
             return (
               <div key={step.key}>

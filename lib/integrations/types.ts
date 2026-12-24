@@ -6,6 +6,8 @@
 // touching the UI or API routes.
 // ─────────────────────────────────────────────────────────────
 
+import type { Audience } from "../audience";
+
 export interface ScriptRequest {
   videoType: string;
   brokerage: string;
@@ -15,6 +17,11 @@ export interface ScriptRequest {
   area?: string;
   /** Plain-text brief from the client's onboarding questionnaire (lib/onboarding.ts). */
   clientBrief?: string;
+  /** Mortgage brokers get their own voice, rules and templates (lib/broker.ts). Omitted = realtor. */
+  audience?: Audience;
+  country?: "CA" | "US";
+  /** Problems found in a first draft, to fix in this one. */
+  avoid?: string[];
 }
 
 export interface ScriptResult {

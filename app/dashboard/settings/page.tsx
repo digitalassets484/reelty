@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Topbar } from "@/components/dashboard/Topbar";
 import { useDashboard } from "@/components/DashboardProvider";
 import { PLANS, platformLabel } from "@/lib/mock-data";
-import { startCheckout } from "@/app/billing-actions";
+import { SETUP_FEE } from "@/lib/plans";
+import { openBillingPortal, startCheckout } from "@/app/billing-actions";
 import { updateProfile, toggleSocial, setApprove as persistApprove } from "@/app/settings-actions";
 import { FileUpload } from "@/components/dashboard/FileUpload";
 import { setAiReplies, updateAssistantSettings } from "@/app/assistant-actions";
@@ -15,7 +17,10 @@ export default function SettingsPage() {
   const { agent, socials, storageEnabled, plan: va } = useDashboard();
   const [approve, setApprove] = useState(agent.approveBeforePosting);
   const [aiReplies, setAi] = useState(agent.aiRepliesOptIn);
+  const broker = agent.audience === "broker";
   const plan = PLANS.find((p) => p.name === agent.plan) ?? PLANS[1];
+  const billing = useSearchParams().get("billing");
+  const billingError = billing === "error";
 
   return (
     <>
@@ -35,8 +40,8 @@ export default function SettingsPage() {
               <input name="brokerage" className="input" defaultValue={agent.brokerage} placeholder="e.g. lpt realty" />
             </div>
             <div>
-              <label className="label">Niche</label>
-              <input name="niche" className="input" defaultValue={agent.niche} placeholder="New builds, luxury, resale, investor…" />
+              <label className="label">{broker ? "Focus" : "Niche"}</label>
+              <input name="niche" className="input" defaultValue={agent.niche} placeholder={broker ? "Renewals, first-time buyers, self-employed…" : "New builds, luxury, resale, investor…"} />
             </div>
           </div>
           <div className="mt-5 flex items-center gap-6">
@@ -92,9 +97,16 @@ export default function SettingsPage() {
         <form action={updateAssistantSettings} className="card p-7">
           <h2 className="font-bold text-ink">Your assistant</h2>
           <p className="mt-1 text-sm text-ink/55">
-            Your city drives local updates and breaking news; your country picks the holidays. Deadlines (Sunday 9pm) use your time zone.
+            Your city drives local updates and breaking news; your country picks the holidays{broker ? " and the mortgage wording" : ""}. Deadlines (Sunday 9pm) use your time zone.
           </p>
-          <div className="mt-5 grid gap-5 sm:grid-cols-3">
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="role">I am a</label>
+              <select id="role" name="role" className="input" defaultValue={agent.audience}>
+                <option value="realtor">Realtor</option>
+                <option value="broker">Mortgage broker</option>
+              </select>
+            </div>
             <div>
               <label className="label" htmlFor="city">City</label>
               <input id="city" name="city" className="input" defaultValue={agent.city} placeholder="Calgary" />
@@ -117,6 +129,19 @@ export default function SettingsPage() {
               </select>
             </div>
           </div>
+          {broker && (
+            <div id="licence" className="mt-5 grid scroll-mt-6 gap-5 border-t border-ink/5 pt-5 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="licensedName">Name on your licence</label>
+                <input id="licensedName" name="licensedName" className="input" defaultValue={agent.licensedName} placeholder="First and last name" />
+              </div>
+              <div>
+                <label className="label" htmlFor="licenceNo">Licence or NMLS numbers</label>
+                <input id="licenceNo" name="licence" className="input" defaultValue={agent.licence} placeholder="Your number, and your brokerage's number" />
+              </div>
+              <p className="text-xs text-ink/45 sm:col-span-2">These go on every post with your brokerage name, written the way you type them here.</p>
+            </div>
+          )}
           <button type="submit" className="btn-primary mt-5 !py-2.5 text-sm">Save</button>
 
           {va.aiReplies && (
@@ -225,6 +250,16 @@ export default function SettingsPage() {
         <section className="card p-7">
           <h2 className="font-bold text-ink">Plan &amp; billing</h2>
           <p className="mt-1 text-sm text-ink/55">You&apos;re on the {plan.name} plan.</p>
+          {billingError && (
+            <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+              We couldn&apos;t open checkout, so your plan hasn&apos;t changed. Please try again in a minute, or contact us.
+            </p>
+          )}
+          {billing === "portal" && (
+            <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+              We couldn&apos;t open your billing page. Please try again in a minute, or contact us.
+            </p>
+          )}
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             {PLANS.map((p) => {
               const current = p.name === agent.plan;
@@ -235,7 +270,7 @@ export default function SettingsPage() {
                 >
                   <div className="font-bold">{p.name}</div>
                   <div className={`text-sm ${current ? "text-white/60" : "text-ink/50"}`}>
-                    ${p.price}/mo · {p.videos} videos
+                    ${p.price}/mo · {p.weeklyCredits} credits a week
                   </div>
                   {current ? (
                     <div className="mt-3 chip bg-white/15 text-white">Current</div>
@@ -250,7 +285,15 @@ export default function SettingsPage() {
               );
             })}
           </div>
-          <p className="mt-3 text-xs text-ink/45">Plus a one-time setup fee, waived on annual plans.</p>
+          {agent.canManageBilling && (
+            <form action={openBillingPortal} className="mt-4 flex flex-wrap items-center gap-3">
+              <button className="btn-ghost !py-2 text-sm">Card, invoices or cancel</button>
+              <span className="text-xs text-ink/45">Cancel any time. Everything you made stays saved.</span>
+            </form>
+          )}
+          {!agent.canManageBilling && (
+            <p className="mt-3 text-xs text-ink/45">Plus a one-time ${SETUP_FEE} setup fee on your first payment.</p>
+          )}
         </section>
       </div>
     </>

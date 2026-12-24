@@ -19,6 +19,7 @@ export type ClientRow = {
   contentCount: number;
   createdAt: string;
   onboardingStage: string;
+  billingStatus: string;
 };
 
 type AgentWithCount = {
@@ -33,6 +34,7 @@ type AgentWithCount = {
   niche: string;
   createdAt: Date;
   onboardingStage: string;
+  billingStatus: string;
   _count: { content: number };
 };
 
@@ -51,6 +53,7 @@ function toRow(a: AgentWithCount): ClientRow {
     contentCount: a._count.content,
     createdAt: a.createdAt.toISOString(),
     onboardingStage: a.onboardingStage,
+    billingStatus: a.billingStatus,
   };
 }
 
@@ -61,7 +64,7 @@ export async function getAdminOverview() {
     orderBy: { createdAt: "desc" },
   })) as AgentWithCount[];
 
-  const mrr = clients.reduce((s, a) => s + planPrice(a.plan), 0);
+  const mrr = clients.filter((a) => a.billingStatus === "active").reduce((s, a) => s + planPrice(a.plan), 0);
   const creditsUsed = clients.reduce((s, a) => s + a.creditsUsed, 0);
 
   const startOfMonth = new Date();

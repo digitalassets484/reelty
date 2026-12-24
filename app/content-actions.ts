@@ -2,6 +2,8 @@
 
 import { prisma } from "@/lib/db";
 import { getSessionAgentId } from "@/lib/auth";
+import { audienceOf } from "@/lib/audience";
+import { bannedClaims, withBrokerLine } from "@/lib/broker";
 import { schedulerProvider } from "@/lib/integrations";
 
 async function agentPlatforms(agentId: string): Promise<string> {
@@ -71,6 +73,11 @@ export async function savePicture(input: {
 }) {
   const agentId = await getSessionAgentId();
   if (!agentId) return { error: "unauthorized" };
+  const agent = await prisma.agent.findUnique({ where: { id: agentId } });
+  if (!agent) return { error: "unauthorized" };
+  const broker = audienceOf(agent) === "broker";
+  const claims = broker ? bannedClaims(`${input.title}\n${input.caption}`) : [];
+  if (claims.length) return { error: `Please reword: I can't post ${claims.join(" or ")} for a mortgage broker.` };
   const item = await prisma.contentItem.create({
     data: {
       agentId,
@@ -78,7 +85,7 @@ export async function savePicture(input: {
       title: input.title,
       typeLabel: input.typeLabel || "Picture Post",
       status: "ready",
-      caption: input.caption,
+      caption: broker ? withBrokerLine(input.caption, agent) : input.caption,
       platforms: await agentPlatforms(agentId),
       thumb: input.thumb,
       imageUrl: input.imageUrl,
@@ -98,13 +105,15 @@ export async function scheduleContent(contentId: string) {
   const agent = await prisma.agent.findUnique({ where: { id: agentId } });
   const when = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
 
+  // Last stop before posting: a broker's caption always carries their licence details.
+  const caption = agent && audienceOf(agent) === "broker" ? withBrokerLine(item.caption, agent) : item.caption;
   await prisma.contentItem.update({
     where: { id: contentId },
-    data: { status: "scheduled", scheduledFor: when },
+    data: { status: "scheduled", scheduledFor: when, caption },
   });
   await pushToScheduler(
     contentId,
-    item.caption,
+    caption,
     item.platforms.split(",").filter(Boolean),
     when,
     agent?.approveBeforePosting ?? true,

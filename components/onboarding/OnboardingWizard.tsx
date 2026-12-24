@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { saveOnboardingAnswers, submitOnboarding } from "@/app/onboarding-actions";
-import { STEPS, fieldsFor, answerText, type Answers, type Field } from "@/lib/onboarding";
+import { STEPS, fieldsFor, answerText, matchFocusToRole, stepText, type Answers, type Field } from "@/lib/onboarding";
+import { audienceForRole } from "@/lib/audience";
+import { BRAND } from "@/lib/brand";
 import { ArrowLeft, ArrowRight, Check, Eye } from "lucide-react";
 
 type Props = {
@@ -50,11 +52,13 @@ export function OnboardingWizard(props: Props) {
   }, []);
 
   const isLast = i === steps.length - 1;
-  const step = steps[i];
-  const fields = useMemo(() => fieldsFor(STEPS[i], plan), [i, plan]);
+  // The questions change as soon as they say what they do.
+  const audience = audienceForRole(answers.role);
+  const step = stepText(steps[i], audience);
+  const fields = useMemo(() => fieldsFor(STEPS[i], plan, audience), [i, plan, audience]);
 
   function set(key: string, v: string | string[]) {
-    setAnswers((a) => ({ ...a, [key]: v }));
+    setAnswers((a) => (key === "role" ? matchFocusToRole({ ...a, role: v }) : { ...a, [key]: v }));
     setErrors((e) => e.filter((k) => k !== key));
   }
 
@@ -89,7 +93,7 @@ export function OnboardingWizard(props: Props) {
     setServerMsg(null);
     start(async () => {
       if (preview) {
-        router.push(`/onboarding?preview=1&plan=${plan}&stage=setup`);
+        router.push(`/onboarding?preview=1&plan=${plan}&stage=setup${audience === "broker" ? "&role=broker" : ""}`);
         return;
       }
       const r = await submitOnboarding(answers);
@@ -106,7 +110,7 @@ export function OnboardingWizard(props: Props) {
     <Shell preview={preview} plan={plan}>
       {i === 0 && !editing && (
         <div className="mb-6">
-          <h1 className="text-3xl font-extrabold tracking-tight text-ink">Welcome to Reelty, {firstName}.</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight text-ink">Welcome to {BRAND.name}, {firstName}.</h1>
           <p className="mt-2 text-ink/60">
             A few questions so every video and post sounds like you and speaks to your clients. About 5 minutes. Your answers save as you go,
             so you can come back any time. After you submit, you&apos;ll upload your photo and videos.

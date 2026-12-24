@@ -2,11 +2,13 @@
 
 // Small shared pieces for the assistant screens.
 import { useEffect, useState } from "react";
-import { CONTENT_TYPES, type ContentTypeKey } from "@/lib/plans";
+import type { Audience } from "@/lib/audience";
+import { contentType } from "@/lib/plans";
 import {
   Clapperboard,
   Home,
   ImageIcon,
+  KeyRound,
   LayoutGrid,
   Megaphone,
   Mic,
@@ -27,6 +29,7 @@ export const TYPE_ICON: Record<string, LucideIcon> = {
   "market-update": TrendingUp,
   tour: Home,
   "premium-tour": Sparkles,
+  "client-moment": KeyRound,
   marketing: LayoutGrid,
   gallery: ImageIcon,
   picture: ImageIcon,
@@ -39,8 +42,8 @@ export function TypeIcon({ type, size = 18 }: { type: string; size?: number }) {
   return <I size={size} />;
 }
 
-export function typeLabel(type: string) {
-  return CONTENT_TYPES[type as ContentTypeKey]?.label ?? type;
+export function typeLabel(type: string, audience?: Audience) {
+  return contentType(type, audience)?.label ?? type;
 }
 
 const STATUS: Record<string, { label: string; cls: string }> = {

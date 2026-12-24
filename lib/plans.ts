@@ -3,6 +3,8 @@
 // the credit checks all read from here.
 // Source: Peter's locked packages (Nov 16) + his Dec 14 decisions.
 
+import type { Audience } from "./audience";
+
 export type PlanKey = "Starter" | "Growth" | "Pro";
 
 export type ContentTypeKey =
@@ -13,6 +15,7 @@ export type ContentTypeKey =
   | "market-update"
   | "tour"
   | "premium-tour"
+  | "client-moment"
   | "marketing"
   | "gallery"
   | "picture"
@@ -35,6 +38,10 @@ export type ContentTypeDef = {
   /** True when the credit number is an estimate (final price ladder still open). */
   estimate?: boolean;
   kind: "video" | "picture" | "help";
+  /** Who can order it. Omitted = everyone. */
+  audience?: Audience;
+  /** Wording for mortgage brokers, where it differs. */
+  broker?: Partial<Pick<ContentTypeDef, "label" | "blurb">>;
 };
 
 const avatarCost = (plan: PlanKey) => (plan === "Starter" ? 5 : 15);
@@ -46,6 +53,7 @@ export const CONTENT_TYPES: Record<ContentTypeKey, ContentTypeDef> = {
     credits: avatarCost,
     blurb: "City news, market numbers, new spots in town. Facts from your local board and news.",
     scriptType: "talking-head",
+    broker: { label: "Rate and market update", blurb: "Rate news and local market numbers, explained in under a minute." },
     kind: "video",
   },
   avatar: {
@@ -55,6 +63,7 @@ export const CONTENT_TYPES: Record<ContentTypeKey, ContentTypeDef> = {
     blurb: "You, on camera, on a topic that fits your niche.",
     scriptType: "talking-head",
     plans: ["Growth", "Pro"],
+    broker: { blurb: "You, on camera, answering a real borrower question." },
     kind: "video",
   },
   voiceover: {
@@ -71,6 +80,7 @@ export const CONTENT_TYPES: Record<ContentTypeKey, ContentTypeDef> = {
     credits: 5,
     blurb: "A trending local story and what it means for owners and buyers.",
     scriptType: "breaking-news",
+    broker: { blurb: "A trending local story and what it means for anyone with a mortgage." },
     kind: "video",
   },
   "market-update": {
@@ -79,6 +89,7 @@ export const CONTENT_TYPES: Record<ContentTypeKey, ContentTypeDef> = {
     credits: 10,
     blurb: "This month's numbers from your local board, explained simply.",
     scriptType: "market-update",
+    broker: { label: "Local housing numbers", blurb: "This month's numbers from the local board, and what they mean for a mortgage." },
     kind: "video",
   },
   tour: {
@@ -88,6 +99,7 @@ export const CONTENT_TYPES: Record<ContentTypeKey, ContentTypeDef> = {
     blurb: "A walkthrough of a listing from your footage or photos.",
     scriptType: "property-tour",
     needs: "listing link + footage or photos",
+    audience: "realtor",
     kind: "video",
   },
   "premium-tour": {
@@ -98,6 +110,17 @@ export const CONTENT_TYPES: Record<ContentTypeKey, ContentTypeDef> = {
     scriptType: "premium-tour",
     needs: "listing link + 7 best photos",
     plans: ["Pro"],
+    audience: "realtor",
+    kind: "video",
+  },
+  // Takes the tour's place for mortgage brokers, at the same credit cost.
+  "client-moment": {
+    key: "client-moment",
+    label: "Client moment video",
+    credits: 15,
+    blurb: "A renewal, a first home, a refinance. One situation, explained start to finish.",
+    scriptType: "client-moment",
+    audience: "broker",
     kind: "video",
   },
   marketing: {
@@ -115,6 +138,7 @@ export const CONTENT_TYPES: Record<ContentTypeKey, ContentTypeDef> = {
     blurb: "A swipeable carousel of a listing's best photos.",
     scriptType: null,
     needs: "listing photos",
+    audience: "realtor",
     kind: "picture",
   },
   picture: {
@@ -123,6 +147,7 @@ export const CONTENT_TYPES: Record<ContentTypeKey, ContentTypeDef> = {
     credits: 5,
     blurb: "Just listed, open house, just sold, tip or quote.",
     scriptType: null,
+    broker: { blurb: "A tip, a quote, a reminder or a holiday post." },
     kind: "picture",
   },
   "footage-edit": {
@@ -133,6 +158,7 @@ export const CONTENT_TYPES: Record<ContentTypeKey, ContentTypeDef> = {
     scriptType: null,
     needs: "your raw clips",
     estimate: true,
+    broker: { blurb: "Send raw clips. We cut them into a talking-head reel." },
     kind: "video",
   },
   cma: {
@@ -141,6 +167,7 @@ export const CONTENT_TYPES: Record<ContentTypeKey, ContentTypeDef> = {
     credits: 0,
     blurb: "A CMA plan and listing-presentation outline for a seller meeting.",
     scriptType: null,
+    audience: "realtor",
     kind: "help",
   },
 };
@@ -195,8 +222,26 @@ export const PLAN_DEFS: Record<PlanKey, PlanDef> = {
   },
 };
 
-export function planDef(plan: string): PlanDef {
-  return PLAN_DEFS[(plan as PlanKey)] ?? PLAN_DEFS.Growth;
+/** The plan as this client sees it. Brokers get no listing tours: see brokerWeek. */
+export function planDef(plan: string, audience: Audience = "realtor"): PlanDef {
+  const def = PLAN_DEFS[(plan as PlanKey)] ?? PLAN_DEFS.Growth;
+  if (audience !== "broker") return def;
+  return {
+    ...def,
+    mandatory: brokerWeek(def.mandatory),
+    perks: def.perks.map((p) => (/tour/i.test(p) ? "The most credits for extra videos" : p === "Weekly local update" ? "Weekly rate and market update" : p)),
+  };
+}
+
+/** Swap tours for the same credits: a tour is one client moment; a premium tour (30) is a client moment plus an avatar video. */
+function brokerWeek(week: ContentTypeKey[]): ContentTypeKey[] {
+  return week.flatMap((t): ContentTypeKey[] => (t === "tour" ? ["client-moment"] : t === "premium-tour" ? ["client-moment", "avatar"] : [t]));
+}
+
+/** A content type in this client's wording. Unknown keys return undefined. */
+export function contentType(type: string, audience: Audience = "realtor"): ContentTypeDef | undefined {
+  const def = CONTENT_TYPES[type as ContentTypeKey];
+  return def && audience === "broker" && def.broker ? { ...def, ...def.broker } : def;
 }
 
 export function creditsFor(type: ContentTypeKey, plan: string): number {
@@ -205,20 +250,27 @@ export function creditsFor(type: ContentTypeKey, plan: string): number {
   return typeof def.credits === "function" ? def.credits(planDef(plan).key) : def.credits;
 }
 
-export function canOrder(type: ContentTypeKey, plan: string): boolean {
+export function canOrder(type: ContentTypeKey, plan: string, audience: Audience = "realtor"): boolean {
   const def = CONTENT_TYPES[type];
-  return Boolean(def) && (!def.plans || def.plans.includes(planDef(plan).key));
+  return Boolean(def) && (!def.audience || def.audience === audience) && (!def.plans || def.plans.includes(planDef(plan).key));
+}
+
+function available(plan: string, audience: Audience): ContentTypeDef[] {
+  return (Object.keys(CONTENT_TYPES) as ContentTypeKey[]).filter((k) => canOrder(k, plan, audience)).map((k) => contentType(k, audience)!);
 }
 
 /** Types the agent can add as extras this week (help items excluded). */
-export function extrasFor(plan: string): ContentTypeDef[] {
-  return Object.values(CONTENT_TYPES).filter((t) => t.kind !== "help" && canOrder(t.key, plan));
+export function extrasFor(plan: string, audience: Audience = "realtor"): ContentTypeDef[] {
+  return available(plan, audience).filter((t) => t.kind !== "help");
 }
 
 /** Same-cost swaps for a mandatory slot (e.g. a tour for an agent with no listing this week). */
-export function swapsFor(type: ContentTypeKey, plan: string): ContentTypeDef[] {
+export function swapsFor(type: ContentTypeKey, plan: string, audience: Audience = "realtor"): ContentTypeDef[] {
   const cost = creditsFor(type, plan);
-  return Object.values(CONTENT_TYPES).filter(
-    (t) => t.key !== type && t.kind === "video" && canOrder(t.key, plan) && creditsFor(t.key, plan) <= cost && t.key !== "footage-edit",
+  return available(plan, audience).filter(
+    (t) => t.key !== type && t.kind === "video" && creditsFor(t.key, plan) <= cost && t.key !== "footage-edit",
   );
 }
+
+/** One-time setup fee (USD/CAD, same number), charged on a client's first payment only. */
+export const SETUP_FEE = 200;

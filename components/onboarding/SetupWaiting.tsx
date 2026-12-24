@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { logoutAction } from "@/app/actions";
 import { UploadSlots, type FileState } from "@/components/onboarding/UploadSlots";
+import type { Audience } from "@/lib/audience";
 import { CheckCircle2, Circle, Eye, Loader2 } from "lucide-react";
 
 // What a client sees after submitting the questionnaire: their uploads (each
@@ -11,6 +12,7 @@ export function SetupWaiting(props: {
   agentId: string;
   firstName: string;
   plan: string;
+  audience?: Audience;
   files: FileState;
   storageEnabled: boolean;
   preview?: boolean;
@@ -51,7 +53,7 @@ export function SetupWaiting(props: {
           <h2 className="text-xl font-bold text-ink">Your face and brand</h2>
           <p className="mt-1 text-sm text-ink/55">This is what makes the content yours.</p>
           <div className="mt-5">
-            <UploadSlots agentId={props.agentId} plan={plan} files={files} storageEnabled={props.storageEnabled} preview={preview} />
+            <UploadSlots agentId={props.agentId} plan={plan} audience={props.audience} files={files} storageEnabled={props.storageEnabled} preview={preview} />
           </div>
         </section>
 

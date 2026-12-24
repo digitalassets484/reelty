@@ -4,7 +4,9 @@ import { Suspense, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Topbar } from "@/components/dashboard/Topbar";
 import { VIDEO_TYPES, type VideoType } from "@/lib/mock-data";
+import { BROKER_VIDEO_TYPES } from "@/lib/broker";
 import { templateFor } from "@/lib/content-templates";
+import type { Audience } from "@/lib/audience";
 import { useDashboard } from "@/components/DashboardProvider";
 import {
   Sparkles,
@@ -45,6 +47,7 @@ type ScriptResult = {
   hashtags: string[];
   disclosure: string;
   onScreen?: string;
+  notice?: string;
 };
 
 type Step = "type" | "inputs" | "script" | "render" | "done";
@@ -61,8 +64,10 @@ function CreateFlow() {
   const params = useSearchParams();
   const router = useRouter();
   const { agent } = useDashboard();
+  const broker = agent.audience === "broker";
+  const videoTypes = broker ? BROKER_VIDEO_TYPES : VIDEO_TYPES;
   const allowed = (v: VideoType) => !v.plans || v.plans.includes(agent.plan);
-  const preset = VIDEO_TYPES.find((v) => v.id === params.get("type") && allowed(v)) ?? null;
+  const preset = videoTypes.find((v) => v.id === params.get("type") && allowed(v)) ?? null;
   const [step, setStep] = useState<Step>(preset ? "inputs" : "type");
   const [vtype, setVtype] = useState<VideoType | null>(preset);
   const [inputs, setInputs] = useState<Record<string, string>>({});
@@ -72,7 +77,7 @@ function CreateFlow() {
   const [pulling, setPulling] = useState(false);
   const [pulled, setPulled] = useState(false);
   const [agentPrompt, setAgentPrompt] = useState("");
-  const [noCredits, setNoCredits] = useState(false);
+  const [noCredits, setNoCredits] = useState<false | { cost: number; left: number }>(false);
   const [renderError, setRenderError] = useState<string | null>(null);
 
   async function startVideoAgent() {
@@ -149,7 +154,7 @@ function CreateFlow() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         script: script!.script,
-        durationSec: Math.min(templateFor(vtype!.id)?.lengthSec[1] ?? 45, 60),
+        durationSec: Math.min(templateFor(vtype!.id, agent.audience)?.lengthSec[1] ?? 45, 60),
         videoType: vtype!.id,
         title,
         typeLabel: vtype!.label,
@@ -159,19 +164,21 @@ function CreateFlow() {
     });
     clearInterval(timer);
     if (res.status === 402) {
+      const d = await res.json().catch(() => ({}));
       setRenderPct(0);
-      setNoCredits(true);
+      setNoCredits({ cost: Number(d.cost) || 0, left: Number(d.creditsLeft) || 0 });
       setStep("script");
       return;
     }
     if (!res.ok) {
       setRenderPct(0);
-      setRenderError(res.status === 403 ? "This video type isn't included in your plan." : "Something went wrong filming your video. Please try again.");
+      const why = await res.json().catch(() => ({}));
+      setRenderError(why.message ? why.message : res.status === 403 ? "This video type isn't included in your plan." : "Something went wrong filming your video. Please try again.");
       setStep("script");
       return;
     }
     setRenderPct(100);
-    router.refresh(); // reflect the deducted credit in the Topbar
+    router.refresh(); // reflect the spent credits in the Topbar
     setTimeout(() => setStep("done"), 500);
   }
 
@@ -206,7 +213,11 @@ function CreateFlow() {
               </div>
               <textarea
                 className="input mt-4 min-h-[96px]"
-                placeholder="e.g. A 30-second video about my new listing at 214 Altadore Rd SW, listed at $879k — chef's kitchen, south-facing yard, steps to the river. Friendly and upbeat."
+                placeholder={
+                  broker
+                    ? "e.g. A 30-second video for self-employed people who think they can't get a mortgage. Calm and friendly, ends with an invite to message me."
+                    : "e.g. A 30-second video about my new listing at 214 Altadore Rd SW, listed at $879k — chef's kitchen, south-facing yard, steps to the river. Friendly and upbeat."
+                }
                 value={agentPrompt}
                 onChange={(e) => setAgentPrompt(e.target.value)}
               />
@@ -220,7 +231,7 @@ function CreateFlow() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              {VIDEO_TYPES.map((v) => (
+              {videoTypes.map((v) => (
                 <button
                   key={v.id}
                   disabled={!allowed(v)}
@@ -257,7 +268,7 @@ function CreateFlow() {
               <span className="text-2xl">{vtype.emoji}</span>
               <h2 className="text-lg font-bold text-ink">{vtype.label}</h2>
             </div>
-            <TemplateGuide typeId={vtype.id} />
+            <TemplateGuide typeId={vtype.id} audience={agent.audience} />
             <div className="mt-5 space-y-4">
               {vtype.inputs.map((f) => {
                 if (f.key === "listingLink") {
@@ -336,6 +347,9 @@ function CreateFlow() {
                 </button>
               </div>
 
+              {script.notice && (
+                <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">{script.notice}</p>
+              )}
               {script.onScreen !== undefined && (
                 <div className="mt-5">
                   <label className="label">On-screen text</label>
@@ -363,15 +377,16 @@ function CreateFlow() {
                   <span key={h} className="chip bg-brand/10 text-brand">{h}</span>
                 ))}
               </div>
-              <div className="mt-5 rounded-xl bg-ink/[0.03] p-3 text-xs text-ink/55 ring-1 ring-ink/5">
+              <div className="mt-5 whitespace-pre-line rounded-xl bg-ink/[0.03] p-3 text-xs text-ink/55 ring-1 ring-ink/5">
                 <span className="font-semibold text-ink/70">Compliance line (auto-added):</span> {script.disclosure}
               </div>
             </div>
 
             {noCredits && (
               <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-700 ring-1 ring-amber-200">
-                You&apos;re out of credits.{" "}
-                <a href="/dashboard/settings" className="font-semibold underline">Upgrade your plan</a> to keep creating.
+                This video is {noCredits.cost} credits and you have {noCredits.left} left this week.{" "}
+                <a href="/dashboard/week" className="font-semibold underline">Add it from This week</a> to borrow from next
+                week, or wait for Sunday&apos;s new credits.
               </div>
             )}
             {renderError && (
@@ -428,8 +443,8 @@ function CreateFlow() {
 }
 
 // The production template for this type, so the agent knows what they'll get.
-function TemplateGuide({ typeId }: { typeId: string }) {
-  const t = templateFor(typeId);
+function TemplateGuide({ typeId, audience }: { typeId: string; audience: Audience }) {
+  const t = templateFor(typeId, audience);
   if (!t) return null;
   return (
     <details className="mt-4 rounded-xl bg-ink/[0.03] p-4 text-sm ring-1 ring-ink/5">
