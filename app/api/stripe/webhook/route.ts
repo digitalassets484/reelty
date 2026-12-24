@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { stripe, stripeEnabled, planById } from "@/lib/billing";
+import { stripe, stripeEnabled, planById, startOnboardingAfterPayment } from "@/lib/billing";
 import { prisma } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -31,6 +31,8 @@ export async function POST(req: Request) {
         data: { plan: plan.name, creditsTotal: plan.videos, creditsUsed: 0 },
       });
     }
+    // First payment: the questionnaire comes before the dashboard.
+    if (agentId) await startOnboardingAfterPayment(agentId);
   }
 
   return NextResponse.json({ received: true });

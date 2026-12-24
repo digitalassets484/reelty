@@ -30,3 +30,19 @@ export async function resetClientCredits(agentId: string) {
   revalidatePath(`/admin/clients/${agentId}`);
   revalidatePath("/admin");
 }
+
+/**
+ * Onboarding done and their GHL sub-account is in: open the client's dashboard.
+ * Their first prompt there is to connect their socials.
+ */
+export async function openClientDashboard(agentId: string) {
+  await requireOwner();
+  const a = await prisma.agent.findUnique({ where: { id: agentId }, select: { onboardingStage: true } });
+  if (!a || a.onboardingStage === "live") return;
+  await prisma.agent.update({ where: { id: agentId }, data: { onboardingStage: "live" } });
+  await prisma.activity.create({
+    data: { agentId, kind: "info", text: "Your dashboard is open. First step: connect your socials so approved posts go out automatically." },
+  });
+  revalidatePath(`/admin/clients/${agentId}`);
+  revalidatePath("/admin/clients");
+}

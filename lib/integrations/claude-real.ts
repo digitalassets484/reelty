@@ -57,8 +57,8 @@ function buildUserPrompt(req: ScriptRequest): string {
     .join("\n");
 
   const brief = templateBrief(req.videoType);
-  return `Agent: ${req.agentName} (${req.brokerage}), Calgary, Alberta.
-Video type: ${req.videoType}
+  return `Agent: ${req.agentName} (${req.brokerage}), ${req.area || "Calgary, Alberta"}.
+${req.clientBrief ? `About the agent, in their own words (match their tone, speak to their ideal client, follow "never say" and add any required compliance text):\n${req.clientBrief}\n` : ""}Video type: ${req.videoType}
 ${brief ? `Production template:\n${brief}\n` : ""}Details:
 ${details || "(none provided)"}
 

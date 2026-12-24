@@ -1,7 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { prisma } from "@/lib/db";
+import { checkoutTarget, planById } from "@/lib/billing";
 import { hashPassword, verifyPassword, createSession, clearSession } from "@/lib/auth";
 
 export type AuthState = { error?: string };
@@ -29,6 +31,14 @@ export async function signupAction(_prev: AuthState, formData: FormData): Promis
 
   await createStarterData(agent.id);
   await createSession(agent.id);
+
+  // Came from a plan on the home page: pay first, then the onboarding questionnaire.
+  const planId = String(formData.get("plan") ?? "").toLowerCase();
+  if (planById(planId)) {
+    const origin = headers().get("origin") || "http://localhost:4200";
+    const target = await checkoutTarget(agent.id, planId, origin, "/dashboard/settings");
+    if (target) redirect(target);
+  }
   redirect("/dashboard");
 }
 
