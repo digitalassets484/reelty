@@ -33,16 +33,22 @@ export async function startOnboardingAfterPayment(agentId: string) {
 }
 
 /**
- * Where to send the agent to pay for `planId`: a Stripe Checkout URL when
- * Stripe is configured and has a price for the plan; otherwise (mock) the plan
- * is applied right away and the agent goes straight to onboarding.
- * Never throws for Stripe errors: it falls back to the mock path.
+ * Where to send the agent to pay for `planId`. With Stripe on, that's a Checkout
+ * URL, or Settings with a message when checkout can't open (missing price id or
+ * a Stripe error): a plan is never handed out without payment. With Stripe off
+ * (local dev, previews) the plan is applied right away and the agent goes
+ * straight to onboarding.
  */
 export async function checkoutTarget(agentId: string, planId: string, origin: string, cancelPath = "/dashboard/settings"): Promise<string | null> {
   const plan = planById(planId);
   if (!plan) return null;
-  const priceId = priceIdFor(planId);
-  if (stripeEnabled && stripe && priceId) {
+  if (stripeEnabled && stripe) {
+    const failed = "/dashboard/settings?billing=error";
+    const priceId = priceIdFor(planId);
+    if (!priceId) {
+      console.error(`[billing] no Stripe price id for plan "${planId}" (set ${PRICE_ENV[planId]})`);
+      return failed;
+    }
     try {
       const session = await stripe.checkout.sessions.create({
         mode: "subscription",
@@ -54,9 +60,10 @@ export async function checkoutTarget(agentId: string, planId: string, origin: st
         client_reference_id: agentId,
         metadata: { agentId, planId },
       });
-      if (session.url) return session.url;
+      return session.url || failed;
     } catch (e) {
-      console.error("[billing] stripe checkout failed, falling back to mock:", e);
+      console.error("[billing] stripe checkout failed:", e);
+      return failed;
     }
   }
   const { prisma } = await import("./db");
