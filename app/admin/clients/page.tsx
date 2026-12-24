@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getAllClients } from "@/lib/admin";
 import { ArrowRight } from "lucide-react";
+import { BRAND } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export default async function ClientsPage() {
     <>
       <header className="border-b border-ink/5 bg-white px-6 py-5">
         <h1 className="text-xl font-extrabold tracking-tight text-ink">Clients</h1>
-        <p className="mt-0.5 text-sm text-ink/50">{clients.length} agent{clients.length === 1 ? "" : "s"} on Reelty.</p>
+        <p className="mt-0.5 text-sm text-ink/50">{clients.length} agent{clients.length === 1 ? "" : "s"} on {BRAND.name}.</p>
       </header>
 
       <div className="p-6">

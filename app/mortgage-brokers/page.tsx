@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -27,7 +28,7 @@ import { Phone, Sample, SAMPLE_ROW, SectionHead } from "@/components/marketing/u
 import { PLAN_DEFS, type PlanKey } from "@/lib/plans";
 
 export const metadata = {
-  title: "Reelty for mortgage brokers · Done-for-you social content",
+  title: `${BRAND.name} for mortgage brokers · Done-for-you social content`,
   description:
     "Rate news, renewals, pre-approvals and first-time buyer tips, written, filmed and designed for you every week. In your name, with your licence details. You approve, we post.",
 };
@@ -50,7 +51,7 @@ export default function MortgageBrokers() {
               <span className="block text-brand">Before the bank.</span>
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-lg text-ink/60 lg:mx-0">
-              Rate news, renewals, pre-approvals, first-time buyers. Every week Reelty writes, films
+              Rate news, renewals, pre-approvals, first-time buyers. Every week {BRAND.name} writes, films
               and designs your posts, in your name and with your licence details. You approve, and it
               posts to your socials.
             </p>
@@ -198,7 +199,7 @@ export default function MortgageBrokers() {
         <div className="mx-auto max-w-6xl px-5 sm:px-6">
           <SectionHead
             eyebrow="How it works"
-            title="Your week with Reelty"
+            title={`Your week with ${BRAND.name}`}
             sub="Set up once. After that, a few minutes of approving is all it takes."
           />
           <div className="mt-12 grid gap-5 md:grid-cols-4">
@@ -469,6 +470,6 @@ const FAQ = [
   },
   {
     q: "What does early access mean?",
-    a: "Reelty started with realtors, and mortgage brokers are next. You'd be one of our first brokers, so your feedback shapes what we make.",
+    a: `${BRAND.name} started with realtors, and mortgage brokers are next. You'd be one of our first brokers, so your feedback shapes what we make.`,
   },
 ];

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useFormState, useFormStatus } from "react-dom";
 import { Logo } from "@/components/Logo";
 import { loginAction, signupAction, type AuthState } from "@/app/actions";
+import { BRAND } from "@/lib/brand";
 
 function SubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
@@ -79,12 +80,12 @@ export function AuthScreen({ mode, plan }: { mode: "login" | "signup"; plan?: st
       <div className="relative hidden items-center justify-center overflow-hidden bg-ink p-12 text-white grid-bg lg:flex">
         <div className="pointer-events-none absolute -top-20 right-0 h-96 w-96 rounded-full bg-brand/30 blur-3xl" />
         <div className="relative max-w-md">
-          <div className="chip bg-white/10 text-white">Listing in. Post out.</div>
+          <div className="chip bg-white/10 text-white">{BRAND.tagline}</div>
           <blockquote className="mt-6 text-2xl font-bold leading-snug">
             “Drop in an address. Get a finished, scheduled video of yourself before your coffee’s cold.”
           </blockquote>
           <p className="mt-6 text-sm text-white/60">
-            Reelty writes the script, films your avatar, designs the post, and schedules everything —
+            {BRAND.name} writes the script, films your avatar, designs the post, and schedules everything —
             all behind one dashboard.
           </p>
         </div>

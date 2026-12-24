@@ -22,6 +22,7 @@ import { SiteFooter } from "@/components/marketing/SiteFooter";
 import { SiteHeader } from "@/components/marketing/SiteHeader";
 import { Feature, Phone, Sample, SAMPLE_ROW, SectionHead } from "@/components/marketing/ui";
 import { PLAN_DEFS, type PlanKey } from "@/lib/plans";
+import { BRAND, ASSISTANT_LABEL } from "@/lib/brand";
 
 // Comma-separated video URLs, in the order they rotate (hooks A, B, C).
 const HOME_VIDEO_TITLES = ["Why aren't you posting?", "They just show up", "It runs itself"];
@@ -35,9 +36,9 @@ const HOME_VIDEOS: HomeVideo[] = (process.env.NEXT_PUBLIC_HOME_VIDEO_URLS || pro
   .map((src, n) => ({ src, title: HOME_VIDEO_TITLES[n] ?? `Video ${n + 1}`, poster: HOME_VIDEO_POSTER }));
 
 export const metadata = {
-  title: "Reelty · Done-for-you social content for realtors",
+  title: `${BRAND.name} · Done-for-you social content for realtors`,
   description:
-    "Every week Reelty writes, films and designs your social posts: local updates, listing tours, breaking news and branded designs. You approve, we post.",
+    `Every week ${BRAND.name} writes, films and designs your social posts: local updates, listing tours, breaking news and branded designs. You approve, we post.`,
 };
 
 export default function Home() {
@@ -58,7 +59,7 @@ export default function Home() {
               <span className="block text-brand">Posted every week.</span>
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-lg text-ink/60 lg:mx-0">
-              Every week Reelty writes, films and designs your posts: local updates, listing tours,
+              Every week {BRAND.name} writes, films and designs your posts: local updates, listing tours,
               breaking news and branded designs. All in your name, with your details. You approve,
               and it posts to your socials.
             </p>
@@ -77,6 +78,9 @@ export default function Home() {
                 </li>
               ))}
             </ul>
+            <p className="mt-4 text-sm font-medium text-ink/45">
+              Built for agents who are too busy closing to keep posting.
+            </p>
           </div>
 
           {/* phone fan */}
@@ -112,17 +116,49 @@ export default function Home() {
         <section className="pb-16">
           <div className="mx-auto max-w-4xl px-5 sm:px-6">
             <HomeVideos videos={HOME_VIDEOS} />
-            <p className="mt-3 text-center text-sm text-ink/50">See how Reelty works in about a minute.</p>
+            <p className="mt-3 text-center text-sm text-ink/50">See how {BRAND.name} works in about a minute.</p>
           </div>
         </section>
       )}
+
+      {/* TOO MANY HATS (the problem, before the solution) */}
+      <section id="hats" className="border-t border-ink/5 bg-ink/[0.015] py-20">
+        <div className="mx-auto max-w-4xl px-5 text-center sm:px-6">
+          <div className="text-xs font-bold uppercase tracking-wide text-brand">Sound familiar?</div>
+          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">You already wear every&nbsp;hat.</h2>
+          <ul className="mx-auto mt-8 flex max-w-3xl flex-wrap justify-center gap-2.5">
+            {HATS.map((h, i) => (
+              <li
+                key={h}
+                className={`rounded-full px-4 py-2 text-sm font-semibold ${
+                  i === HATS.length - 1
+                    ? "bg-brand text-white shadow-glow"
+                    : "bg-white text-ink/70 ring-1 ring-ink/10"
+                }`}
+              >
+                {h}
+              </li>
+            ))}
+          </ul>
+          <p className="mx-auto mt-8 max-w-2xl text-lg text-ink/60">
+            Most weeks, content is the one that gets dropped. You&apos;re busy showing, negotiating and
+            closing, and your feed goes quiet while other agents keep showing up.
+          </p>
+          <p className="mt-6 text-2xl font-extrabold tracking-tight text-ink">
+            So hand us that one.{" "}
+            <a href="#week" className="text-brand hover:underline">
+              Here&apos;s how it works <ArrowRight size={20} className="inline -mt-1" />
+            </a>
+          </p>
+        </div>
+      </section>
 
       {/* YOUR WEEK */}
       <section id="week" className="py-20">
         <div className="mx-auto max-w-6xl px-5 sm:px-6">
           <SectionHead
             eyebrow="How it works"
-            title="Your week with Reelty"
+            title={`Your week with ${BRAND.name}`}
             sub="Set up once. After that, a few minutes of approving is all it takes."
           />
           <div className="mt-12 grid gap-5 md:grid-cols-4">
@@ -183,7 +219,7 @@ export default function Home() {
           <SectionHead
             eyebrow="Real samples"
             title="This is what lands in your feed"
-            sub="Made with Reelty for working realtors. Yours carry your face, name, brokerage and colours."
+            sub={`Made with ${BRAND.name} for working realtors. Yours carry your face, name, brokerage and colours.`}
           />
           <div className={`mt-12 ${SAMPLE_ROW}`}>
             {VIDEO_SAMPLES.map((s) => (
@@ -221,7 +257,7 @@ export default function Home() {
           <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
             <Feature icon={ListChecks} title="Today" text="What needs you right now, in one short list. Usually nothing." />
             <Feature icon={CalendarClock} title="This week" text="Your plan, credits and every piece, from script to posted." />
-            <Feature icon={Sparkles} title="Ask Reelty" text="Ask for a post, a script, a CMA outline or a listing presentation plan." />
+            <Feature icon={Sparkles} title={ASSISTANT_LABEL} text="Ask for a post, a script, a CMA outline or a listing presentation plan." />
             <Feature icon={Users} title="Leads" text="People who comment or message a keyword get an instant reply and land here." />
           </div>
 
@@ -389,6 +425,18 @@ const PRICING: { key: PlanKey; blurb: string; featured?: boolean; features: stri
   },
 ];
 
+// The jobs a working agent already does. The last one is the hat we take off.
+const HATS = [
+  "Listing agent",
+  "Negotiator",
+  "Showing agent",
+  "Photographer",
+  "Videographer",
+  "Editor",
+  "Copywriter",
+  "Social media manager",
+];
+
 const VIDEO_SAMPLES = [
   { src: "/samples/n-market.jpg", label: "Market update" },
   { src: "/samples/n-niche.jpg", label: "Niche video" },
@@ -428,6 +476,6 @@ const FAQ = [
   },
   {
     q: "Do I need Canva, a video editor or a scheduler?",
-    a: "No. Everything happens in Reelty: designs, videos and posting. You never see the tools behind it.",
+    a: `No. Everything happens in ${BRAND.name}: designs, videos and posting. You never see the tools behind it.`,
   },
 ];

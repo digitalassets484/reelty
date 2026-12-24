@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 
@@ -13,7 +14,7 @@ export function SiteFooter() {
           <a href="#faq" className="hover:text-ink">FAQ</a>
           <Link href="/login" className="hover:text-ink">Log in</Link>
         </nav>
-        <p className="text-xs text-ink/40">© {new Date().getFullYear()} Reelty</p>
+        <p className="text-xs text-ink/40">© {new Date().getFullYear()} {BRAND.name}</p>
       </div>
     </footer>
   );

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Reelty — Listing in. Post out.",
+  title: `${BRAND.name} — ${BRAND.tagline}`,
   description:
     "Done-for-you social content for real estate agents. AI avatar videos, branded picture posts, auto-scheduled — all from one dashboard.",
 };
