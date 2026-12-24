@@ -25,7 +25,7 @@ import { PROOF_POSTS, ProofPosts } from "@/components/marketing/ProofPosts";
 import { SiteFooter } from "@/components/marketing/SiteFooter";
 import { SiteHeader } from "@/components/marketing/SiteHeader";
 import { Phone, Sample, SAMPLE_ROW, SectionHead } from "@/components/marketing/ui";
-import { PLAN_DEFS, type PlanKey } from "@/lib/plans";
+import { PLAN_DEFS, SETUP_FEE, type PlanKey } from "@/lib/plans";
 
 export const metadata = {
   title: `${BRAND.name} for mortgage brokers · Done-for-you social content`,
@@ -288,6 +288,10 @@ export default function MortgageBrokers() {
               );
             })}
           </div>
+          <p className="mt-8 text-center text-sm text-ink/60">
+            Plus a one-time <span className="font-semibold text-ink">${SETUP_FEE} setup fee</span> with your first payment. You won&apos;t pay
+            it again if you switch plans or come back later.
+          </p>
         </div>
       </section>
 
@@ -467,6 +471,10 @@ const FAQ = [
   {
     q: "Do I need to film myself every week?",
     a: "No. On Growth and Pro we build a digital twin of you from one short clip at setup, and every video after that uses it. Starter uses your voice over photos and footage, with no avatar.",
+  },
+  {
+    q: "Is there a setup fee?",
+    a: `Yes, $${SETUP_FEE} once, with your first payment. You won't pay it again if you switch plans or come back later.`,
   },
   {
     q: "What does early access mean?",

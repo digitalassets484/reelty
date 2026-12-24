@@ -8,7 +8,8 @@ import { audienceOf } from "@/lib/audience";
 import { getCurrentAgent } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { PLANS } from "@/lib/mock-data";
-import { planDef } from "@/lib/plans";
+import { owesSetupFee } from "@/lib/billing";
+import { planDef, SETUP_FEE } from "@/lib/plans";
 
 export const metadata = { title: `Choose your plan · ${BRAND.name}` };
 
@@ -20,6 +21,7 @@ export default async function ChoosePlanPage({ searchParams }: { searchParams: {
   if (hasAccess(agent)) redirect("/dashboard");
   const ended = agent.billingStatus === "canceled";
   const audience = audienceOf(agent);
+  const fee = owesSetupFee(agent) ? SETUP_FEE : 0;
 
   return (
     <main className="min-h-screen bg-ink/[0.02]">
@@ -35,7 +37,7 @@ export default async function ChoosePlanPage({ searchParams }: { searchParams: {
         <p className="mt-2 max-w-2xl text-ink/60">
           {ended
             ? "Your plan ended, and everything you made is still saved. Pick a plan to carry on where you left off."
-            : "Billed monthly. Right after checkout, a few questions so your content sounds like you."}
+            : "Billed monthly, plus a one-time setup fee. Right after checkout, a few questions so your content sounds like you."}
         </p>
         {searchParams.billing === "error" && (
           <p className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -61,6 +63,11 @@ export default async function ChoosePlanPage({ searchParams }: { searchParams: {
                   <span className="pb-1 text-sm text-ink/50">/month</span>
                 </div>
                 <div className="mt-1 text-xs font-semibold text-brand">{p.weeklyCredits} credits every week</div>
+                {fee > 0 && (
+                  <p className="mt-3 text-xs text-ink/60">
+                    ${p.price + fee} today: first month plus a one-time ${fee} setup fee. Then ${p.price} a month.
+                  </p>
+                )}
                 <ul className="mb-6 mt-5 space-y-2.5">
                   {perks.map((x) => (
                     <li key={x} className="flex items-start gap-2 text-sm text-ink/70">

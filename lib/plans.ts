@@ -271,3 +271,5 @@ export function swapsFor(type: ContentTypeKey, plan: string, audience: Audience 
     (t) => t.key !== type && t.kind === "video" && creditsFor(t.key, plan) <= cost && t.key !== "footage-edit",
   );
 }
+
+export const SETUP_FEE = 200;

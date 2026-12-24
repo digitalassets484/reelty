@@ -1,6 +1,7 @@
 import type { Agent } from "@prisma/client";
 import Stripe from "stripe";
 import { hasAccess, type BillingStatus } from "./access";
+import { SETUP_FEE } from "./plans";
 import { PLANS, type Plan } from "./mock-data";
 
 // Env-gated: real Stripe when STRIPE_SECRET_KEY is set, mock upgrade otherwise.
@@ -62,7 +63,7 @@ export async function checkoutTarget(agentId: string, planId: string, origin: st
 
       const session = await stripe.checkout.sessions.create({
         mode: "subscription",
-        line_items: [{ price: priceId, quantity: 1 }],
+        line_items: [{ price: priceId, quantity: 1 }, ...(await setupFeeItems(agent, priceId))],
         // Stripe fills in {CHECKOUT_SESSION_ID}; /onboarding verifies it, so the
         // client isn't stuck waiting for the webhook.
         success_url: `${origin}/onboarding?session_id={CHECKOUT_SESSION_ID}`,
@@ -84,6 +85,18 @@ export async function checkoutTarget(agentId: string, planId: string, origin: st
   });
   await startOnboardingAfterPayment(agentId);
   return "/onboarding";
+}
+
+/** The setup fee is for a client's first payment only: not for plan switches, or coming back after cancelling. */
+export function owesSetupFee(agent: Pick<Agent, "stripeCustomerId">): boolean {
+  return !agent.stripeCustomerId;
+}
+
+/** The fee as a one-time Checkout line. Stripe wants every line in one currency, so it follows the plan's price. */
+async function setupFeeItems(agent: Agent, priceId: string): Promise<Stripe.Checkout.SessionCreateParams.LineItem[]> {
+  if (!stripe || !owesSetupFee(agent)) return [];
+  const { currency } = await stripe.prices.retrieve(priceId);
+  return [{ quantity: 1, price_data: { currency, unit_amount: SETUP_FEE * 100, product_data: { name: "One-time setup fee" } } }];
 }
 
 /**
