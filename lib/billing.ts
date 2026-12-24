@@ -27,9 +27,7 @@ export function planById(planId: string): Plan | undefined {
 export async function activeSubscriptionFor(agentId: string): Promise<Stripe.Subscription | null> {
   if (!stripe) return null;
   const safe = agentId.replace(/[^a-zA-Z0-9_-]/g, "");
-  const res = await stripe.subscriptions.search({
-    query: `metadata['agentId']:'${safe}' AND (status:'active' OR status:'trialing' OR status:'past_due')`,
-    limit: 1,
-  });
-  return res.data[0] ?? null;
+  // Stripe search can't mix AND with OR, so search on metadata only and filter here.
+  const res = await stripe.subscriptions.search({ query: `metadata['agentId']:'${safe}'`, limit: 10 });
+  return res.data.find((s) => ["active", "trialing", "past_due"].includes(s.status)) ?? null;
 }

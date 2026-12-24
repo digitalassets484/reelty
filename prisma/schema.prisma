@@ -37,6 +37,10 @@ model Agent {
   aiRepliesOptIn       Boolean         @default(false) // Pro only: AI answers DMs/comments
   // Paid-client onboarding (lib/onboarding.ts). Existing accounts stay "live".
   onboardingStage       String          @default("live") // questionnaire | setup | live
+  // active | unpaid (signed up, never paid) | past_due | canceled. Accounts made before billing stay active.
+  billingStatus         String          @default("active")
+  stripeCustomerId      String?
+  stripeSubscriptionId  String?
   onboarding            Json? // questionnaire answers
   onboardingSubmittedAt DateTime?
   consentClipUrl        String? // HeyGen avatar consent video (Vercel Blob)
