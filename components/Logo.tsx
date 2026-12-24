@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BRAND } from "@/lib/brand";
 
 export function Logo({
   className = "",
@@ -24,7 +25,7 @@ export function Logo({
           dark ? "text-white" : "text-ink"
         }`}
       >
-        Reelty
+        {BRAND.name}
       </span>
     </Link>
   );

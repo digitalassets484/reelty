@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { hashPassword, verifyPassword, createSession, clearSession } from "@/lib/auth";
+import { BRAND } from "@/lib/brand";
 
 export type AuthState = { error?: string };
 
@@ -56,7 +57,7 @@ async function createStarterData(agentId: string) {
     data: {
       agentId,
       kind: "info",
-      text: "Welcome to Reelty. I wrote your first weekly plan. Review it in This week, and set your city and time zone in Settings.",
+      text: `Welcome to ${BRAND.name}. I wrote your first weekly plan. Review it in This week, and set your city and time zone in Settings.`,
     },
   });
 
