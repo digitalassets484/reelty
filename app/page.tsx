@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { HomeVideos, type HomeVideo } from "@/components/HomeVideos";
-import { PLAN_DEFS, type PlanKey } from "@/lib/plans";
+import { PLAN_DEFS, SETUP_FEE, type PlanKey } from "@/lib/plans";
+import { BookCallLink } from "@/components/BookCallLink";
 import { BRAND, ASSISTANT_LABEL } from "@/lib/brand";
 
 // Comma-separated video URLs, in the order they rotate (hooks A, B, C).
@@ -98,6 +99,11 @@ export default function Home() {
             <p className="mt-4 text-sm font-medium text-ink/45">
               Built for agents who are too busy closing to keep posting.
             </p>
+            <BookCallLink
+              className="mt-2 inline-block text-sm font-semibold text-brand hover:underline"
+              label="Rather talk first? Book a quick call"
+              icon={false}
+            />
           </div>
 
           {/* phone fan */}
@@ -335,7 +341,7 @@ export default function Home() {
           <SectionHead
             eyebrow="Pricing"
             title="Pick a plan. We handle the rest."
-            sub="Billed monthly, in CAD or USD at the same number. Credits refill every week, and unused credits roll over."
+            sub={`Billed monthly, in CAD or USD at the same number, plus a one-time $${SETUP_FEE} setup fee on your first payment. Credits refill every week, and unused credits roll over.`}
           />
           <div className="mt-12 grid gap-6 lg:grid-cols-3">
             {PRICING.map((p) => {
@@ -357,6 +363,7 @@ export default function Home() {
                   <div className="mt-1 text-xs font-semibold text-brand">
                     {def.weeklyCredits} credits every week
                   </div>
+                  <div className="mt-1 text-xs text-ink/50">+ ${SETUP_FEE} one-time setup fee</div>
                   <Link
                     href={`/signup?plan=${def.key.toLowerCase()}`}
                     className={`mt-6 w-full ${p.featured ? "btn-primary" : "btn-dark"}`}
@@ -373,6 +380,9 @@ export default function Home() {
                 </div>
               );
             })}
+          </div>
+          <div className="mt-6 flex justify-center">
+            <BookCallLink className="btn-ghost text-sm" label="Questions first? Book a call" />
           </div>
           <div className="mx-auto mt-8 max-w-3xl rounded-2xl bg-ink/[0.03] p-5 text-sm text-ink/60 ring-1 ring-ink/5">
             <div className="flex items-center gap-2 font-semibold text-ink">
@@ -415,10 +425,11 @@ export default function Home() {
             <p className="relative mx-auto mt-4 max-w-xl text-white/70">
               Sign up today and your first weekly plan is ready on Thursday.
             </p>
-            <div className="relative mt-8 flex justify-center">
+            <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link href="/signup" className="btn-primary text-base">
                 Get started <ArrowRight size={18} />
               </Link>
+              <BookCallLink className="btn-ghost !bg-white/10 !text-white !ring-white/20 text-base hover:!bg-white/15" />
             </div>
           </div>
         </div>
@@ -530,6 +541,10 @@ const FAQ = [
   {
     q: "What are credits?",
     a: "Each plan gets a set number of credits every week (50, 100 or 150). Your five weekly posts are paid for first, and whatever is left goes to extras you choose: another tour, a market update, a gallery and more. Unused credits roll over.",
+  },
+  {
+    q: "Is there a setup fee?",
+    a: `Yes, a one-time $${SETUP_FEE} on your first payment. It covers setting up your avatar, voice, brand kit and content plan. Switching plans later doesn't charge it again.`,
   },
   {
     q: "Will anything post without me seeing it?",

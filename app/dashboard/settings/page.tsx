@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Topbar } from "@/components/dashboard/Topbar";
 import { useDashboard } from "@/components/DashboardProvider";
 import { PLANS, platformLabel } from "@/lib/mock-data";
+import { SETUP_FEE } from "@/lib/plans";
 import { startCheckout } from "@/app/billing-actions";
 import { updateProfile, toggleSocial, setApprove as persistApprove } from "@/app/settings-actions";
 import { FileUpload } from "@/components/dashboard/FileUpload";
@@ -257,7 +258,7 @@ export default function SettingsPage() {
               );
             })}
           </div>
-          <p className="mt-3 text-xs text-ink/45">Plus a one-time setup fee, waived on annual plans.</p>
+          <p className="mt-3 text-xs text-ink/45">Plus a one-time ${SETUP_FEE} setup fee on your first payment.</p>
         </section>
       </div>
     </>

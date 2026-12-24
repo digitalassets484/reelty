@@ -8,3 +8,7 @@ export const BRAND = {
 
 // Label of the in-app assistant ("Ask <name>").
 export const ASSISTANT_LABEL = `Ask ${BRAND.name}`;
+
+// "Book a call" opens this calendar link. Leave NEXT_PUBLIC_BOOK_CALL_URL empty
+// and every Book a call button stays hidden.
+export const BOOK_CALL_URL = (process.env.NEXT_PUBLIC_BOOK_CALL_URL || "").trim();
