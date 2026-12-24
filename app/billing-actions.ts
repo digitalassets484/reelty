@@ -42,7 +42,7 @@ export async function startCheckout(planId: string) {
   // Mock path (no key, no price id, or Stripe errored)
   await prisma.agent.update({
     where: { id: agentId },
-    data: { plan: plan.name, creditsTotal: plan.videos, creditsUsed: 0 },
+    data: { plan: plan.name, creditsTotal: plan.weeklyCredits, creditsUsed: 0 },
   });
   revalidatePath("/dashboard", "layout");
   redirect(`/dashboard/settings?upgraded=${planId}`);
