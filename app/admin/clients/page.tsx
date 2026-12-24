@@ -5,6 +5,8 @@ import { BRAND } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
+const BILLING_LABEL: Record<string, string> = { unpaid: "Signed up, not paid", past_due: "Payment failed", canceled: "Plan ended" };
+
 export default async function ClientsPage() {
   const clients = await getAllClients();
 
@@ -38,7 +40,10 @@ export default async function ClientsPage() {
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-ink">{c.name}</div>
                   <div className="truncate text-xs text-ink/45">{c.email}</div>
-                  {c.onboardingStage !== "live" && (
+                  {c.billingStatus !== "active" && (
+                    <span className="chip mt-1 bg-rose-100 text-rose-700">{BILLING_LABEL[c.billingStatus] ?? c.billingStatus}</span>
+                  )}
+                  {c.billingStatus === "active" && c.onboardingStage !== "live" && (
                     <span className={`chip mt-1 ${c.onboardingStage === "setup" ? "bg-amber-100 text-amber-700" : "bg-ink/[0.05] text-ink/55"}`}>
                       {c.onboardingStage === "setup" ? "Onboarded: open their dashboard" : "Filling in questionnaire"}
                     </span>

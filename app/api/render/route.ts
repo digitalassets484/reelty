@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getSessionAgentId } from "@/lib/auth";
 import { videoProvider } from "@/lib/integrations";
 import { VIDEO_TYPES } from "@/lib/mock-data";
+import { canProduce } from "@/lib/access";
 import { audienceOf } from "@/lib/audience";
 import { bannedClaims } from "@/lib/broker";
 
@@ -27,6 +28,8 @@ export async function POST(req: Request) {
 
   const agent = await prisma.agent.findUnique({ where: { id: agentId } });
   if (!agent) return NextResponse.json({ error: "no agent" }, { status: 404 });
+
+  if (!canProduce(agent)) return NextResponse.json({ error: "payment", message: "Your last payment didn't go through. Update your card and you can make videos again." }, { status: 403 });
 
   // Plan-gated types (e.g. Premium Tour is Pro-only).
   const vt = VIDEO_TYPES.find((v) => v.id === videoType);

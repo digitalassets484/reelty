@@ -27,20 +27,21 @@ export async function signupAction(_prev: AuthState, formData: FormData): Promis
       brokerage: "",
       passwordHash: await hashPassword(password),
       twinStatus: "none",
+      billingStatus: "unpaid", // no dashboard until they pick a plan and pay
     },
   });
 
   await createStarterData(agent.id);
   await createSession(agent.id);
 
-  // Came from a plan on the home page: pay first, then the onboarding questionnaire.
+  // Pay first, then the onboarding questionnaire. No plan picked yet: choose one.
   const planId = String(formData.get("plan") ?? "").toLowerCase();
   if (planById(planId)) {
     const origin = headers().get("origin") || "http://localhost:4200";
-    const target = await checkoutTarget(agent.id, planId, origin, "/dashboard/settings");
+    const target = await checkoutTarget(agent.id, planId, origin);
     if (target) redirect(target);
   }
-  redirect("/dashboard");
+  redirect("/choose-plan");
 }
 
 export async function loginAction(_prev: AuthState, formData: FormData): Promise<AuthState> {

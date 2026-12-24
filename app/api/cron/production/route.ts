@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { addPlanItem, creditSummary, ensureWeekPlan, logActivity } from "@/lib/assistant";
 import { contentType, planDef, type ContentTypeKey } from "@/lib/plans";
+import { canProduce } from "@/lib/access";
 import { audienceOf } from "@/lib/audience";
 import { withBrokerLine } from "@/lib/broker";
 
@@ -42,6 +43,8 @@ async function run(req: Request) {
   for (const { agentId, weekOf } of due) {
     const agent = await prisma.agent.findUnique({ where: { id: agentId } });
     if (!agent) continue;
+    // Overdue or ended: leave the week as it is. The next run picks it up once they've paid.
+    if (!canProduce(agent)) continue;
     const audience = audienceOf(agent);
 
     // Tours still waiting on a listing become a video we can make without one.

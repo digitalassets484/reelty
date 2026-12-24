@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { hasAccess, type BillingStatus } from "./access";
 import { PLANS, type Plan } from "./mock-data";
 
 // Env-gated: real Stripe when STRIPE_SECRET_KEY is set, mock upgrade otherwise.
@@ -34,20 +35,24 @@ export async function startOnboardingAfterPayment(agentId: string) {
 
 /**
  * Where to send the agent to pay for `planId`. With Stripe on, that's a Checkout
- * URL, or Settings with a message when checkout can't open (missing price id or
- * a Stripe error): a plan is never handed out without payment. With Stripe off
- * (local dev, previews) the plan is applied right away and the agent goes
- * straight to onboarding.
+ * URL, or back where they came from with a message when checkout can't open
+ * (missing price id or a Stripe error): a plan is never handed out without
+ * payment. With Stripe off (local dev, previews) the plan is applied right away
+ * and the agent goes straight to onboarding.
  */
-export async function checkoutTarget(agentId: string, planId: string, origin: string, cancelPath = "/dashboard/settings"): Promise<string | null> {
+export async function checkoutTarget(agentId: string, planId: string, origin: string): Promise<string | null> {
   const plan = planById(planId);
   if (!plan) return null;
+  const { prisma } = await import("./db");
+  const agent = await prisma.agent.findUnique({ where: { id: agentId } });
+  if (!agent) return null;
+
   if (stripeEnabled && stripe) {
-    const failed = "/dashboard/settings?billing=error";
+    const back = hasAccess(agent) ? "/dashboard/settings" : "/choose-plan";
     const priceId = priceIdFor(planId);
     if (!priceId) {
       console.error(`[billing] no Stripe price id for plan "${planId}" (set ${PRICE_ENV[planId]})`);
-      return failed;
+      return `${back}?billing=error`;
     }
     try {
       const session = await stripe.checkout.sessions.create({
@@ -56,45 +61,127 @@ export async function checkoutTarget(agentId: string, planId: string, origin: st
         // Stripe fills in {CHECKOUT_SESSION_ID}; /onboarding verifies it, so the
         // client isn't stuck waiting for the webhook.
         success_url: `${origin}/onboarding?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}${cancelPath}`,
+        cancel_url: `${origin}${back}`,
         client_reference_id: agentId,
         metadata: { agentId, planId },
+        subscription_data: { metadata: { agentId, planId } },
+        ...(agent.stripeCustomerId ? { customer: agent.stripeCustomerId } : {}),
       });
-      return session.url || failed;
+      return session.url || `${back}?billing=error`;
     } catch (e) {
       console.error("[billing] stripe checkout failed:", e);
-      return failed;
+      return `${back}?billing=error`;
     }
   }
-  const { prisma } = await import("./db");
   await prisma.agent.update({
     where: { id: agentId },
-    data: { plan: plan.name, creditsTotal: plan.weeklyCredits, creditsUsed: 0 },
+    data: { plan: plan.name, creditsTotal: plan.weeklyCredits, creditsUsed: 0, billingStatus: "active" },
   });
   await startOnboardingAfterPayment(agentId);
   return "/onboarding";
 }
 
-/** Confirms a Checkout session from the success redirect belongs to this agent and is paid. */
+const idOf = (x: string | { id: string } | null | undefined): string | null => (typeof x === "string" ? x : x?.id ?? null);
+
+/**
+ * Turns on what a Checkout session paid for. Called by the webhook and by the
+ * success redirect, in either order, so doing it twice changes nothing. Asks
+ * Stripe for the subscription as it is now: an old success link can't reopen an
+ * account whose subscription has ended.
+ */
+export async function applyCheckout(s: Stripe.Checkout.Session): Promise<boolean> {
+  if (!stripe) return false;
+  const agentId = s.metadata?.agentId || s.client_reference_id;
+  const plan = s.metadata?.planId ? planById(s.metadata.planId) : null;
+  const subId = idOf(s.subscription);
+  const paid = s.status === "complete" && (s.payment_status === "paid" || s.payment_status === "no_payment_required");
+  if (!agentId || !plan || !subId || !paid) return false;
+  const sub = await stripe.subscriptions.retrieve(subId);
+  if (statusFrom(sub.status) !== "active") return false;
+
+  const { prisma } = await import("./db");
+  const agent = await prisma.agent.findUnique({ where: { id: agentId } });
+  if (!agent) return false;
+  if (agent.stripeSubscriptionId !== subId || agent.billingStatus !== "active") {
+    await prisma.agent.update({
+      where: { id: agentId },
+      data: {
+        plan: plan.name,
+        creditsTotal: plan.weeklyCredits,
+        creditsUsed: 0,
+        billingStatus: "active",
+        stripeCustomerId: idOf(s.customer),
+        stripeSubscriptionId: subId,
+      },
+    });
+  }
+  await startOnboardingAfterPayment(agentId);
+  return true;
+}
+
+/** Confirms a Checkout session from the success redirect belongs to this agent, and applies it if paid. */
 export async function confirmCheckoutSession(agentId: string, sessionId: string): Promise<boolean> {
   if (!stripeEnabled || !stripe || !/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return false;
   try {
     const s = await stripe.checkout.sessions.retrieve(sessionId);
-    const mine = s.client_reference_id === agentId || s.metadata?.agentId === agentId;
-    const paid = s.status === "complete" && (s.payment_status === "paid" || s.payment_status === "no_payment_required");
-    if (!mine || !paid) return false;
-    const plan = s.metadata?.planId ? planById(s.metadata.planId) : null;
-    const { prisma } = await import("./db");
-    if (plan) {
-      const current = await prisma.agent.findUnique({ where: { id: agentId }, select: { plan: true } });
-      if (current?.plan !== plan.name) {
-        await prisma.agent.update({ where: { id: agentId }, data: { plan: plan.name, creditsTotal: plan.weeklyCredits, creditsUsed: 0 } });
-      }
-    }
-    await startOnboardingAfterPayment(agentId);
-    return true;
+    if ((s.metadata?.agentId || s.client_reference_id) !== agentId) return false;
+    return await applyCheckout(s);
   } catch (e) {
     console.error("[billing] could not confirm checkout session:", e);
     return false;
+  }
+}
+
+/** Stripe's subscription status as ours. Null = nothing to change yet (first payment still open). */
+function statusFrom(s: Stripe.Subscription.Status): BillingStatus | null {
+  if (s === "active" || s === "trialing") return "active";
+  if (s === "past_due") return "past_due";
+  if (s === "incomplete") return null;
+  return "canceled"; // canceled, unpaid, paused, incomplete_expired
+}
+
+const BILLING_NOTES: Record<BillingStatus, string> = {
+  active: "Payment received. Everything is running again.",
+  past_due: "Your last payment didn't go through. Update your card and I'll pick production back up.",
+  canceled: "Your plan has ended. Everything you made is saved.",
+  unpaid: "",
+};
+
+/**
+ * Brings an agent in line with their subscription after a failed payment, a
+ * recovery, a plan change or a cancellation. Events can arrive late or out of
+ * order, so it reads the current subscription instead of trusting the event.
+ * Only ever changes billing fields: content, plans and answers stay.
+ */
+export async function syncSubscription(subscriptionId: string): Promise<void> {
+  if (!stripe) return;
+  const { prisma } = await import("./db");
+  // Only the subscription we know as theirs. A new one is attached by applyCheckout.
+  const agent = await prisma.agent.findFirst({ where: { stripeSubscriptionId: subscriptionId } });
+  if (!agent) return;
+  const sub = await stripe.subscriptions.retrieve(subscriptionId);
+  const status = statusFrom(sub.status);
+  if (!status) return;
+  const priceId = sub.items.data[0]?.price.id;
+  const plan = priceId ? PLANS.find((p) => priceIdFor(p.id) === priceId) : undefined;
+  const planChanged = status === "active" && plan && plan.name !== agent.plan;
+  if (status === agent.billingStatus && !planChanged) return;
+  await prisma.agent.update({
+    where: { id: agent.id },
+    data: { billingStatus: status, ...(planChanged ? { plan: plan.name, creditsTotal: plan.weeklyCredits } : {}) },
+  });
+  if (status !== agent.billingStatus) {
+    await prisma.activity.create({ data: { agentId: agent.id, kind: "info", text: BILLING_NOTES[status] } });
+  }
+}
+
+/** Stripe's own page for updating a card, seeing invoices or cancelling. Null when it can't open. */
+export async function billingPortalUrl(customerId: string, origin: string): Promise<string | null> {
+  if (!stripe) return null;
+  try {
+    return (await stripe.billingPortal.sessions.create({ customer: customerId, return_url: `${origin}/dashboard/settings` })).url;
+  } catch (e) {
+    console.error("[billing] could not open the customer portal:", e);
+    return null;
   }
 }

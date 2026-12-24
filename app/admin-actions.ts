@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getCurrentAgent } from "@/lib/auth";
+import { startOnboardingAfterPayment } from "@/lib/billing";
 import { PLANS } from "@/lib/mock-data";
 
 async function requireOwner() {
@@ -43,6 +44,15 @@ export async function openClientDashboard(agentId: string) {
   await prisma.activity.create({
     data: { agentId, kind: "info", text: "Your dashboard is open. First step: connect your socials so approved posts go out automatically." },
   });
+  revalidatePath(`/admin/clients/${agentId}`);
+  revalidatePath("/admin/clients");
+}
+
+/** Let a client in without Stripe, e.g. a guest or someone who paid another way. */
+export async function grantAccess(agentId: string) {
+  await requireOwner();
+  await prisma.agent.update({ where: { id: agentId }, data: { billingStatus: "active" } });
+  await startOnboardingAfterPayment(agentId);
   revalidatePath(`/admin/clients/${agentId}`);
   revalidatePath("/admin/clients");
 }

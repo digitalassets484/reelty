@@ -84,6 +84,9 @@ export type AccountView = {
   country: string;
   timezone: string;
   aiRepliesOptIn: boolean;
+  billingStatus: string;
+  /** They pay through Stripe, so they can open its billing page. */
+  canManageBilling: boolean;
 };
 
 export type DashboardData = {
@@ -161,6 +164,8 @@ export async function getDashboardData(agentId: string): Promise<DashboardData |
       country: agent.country,
       timezone: tz,
       aiRepliesOptIn: agent.aiRepliesOptIn,
+      billingStatus: agent.billingStatus,
+      canManageBilling: Boolean(agent.stripeCustomerId),
     },
     content: agent.content.map((c) => ({
       id: c.id,

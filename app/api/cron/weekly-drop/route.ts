@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { canProduce } from "@/lib/access";
 import { ensureWeekPlan } from "@/lib/assistant";
 
 export const runtime = "nodejs";
@@ -17,7 +18,8 @@ function authorized(req: Request): boolean {
 
 async function run(req: Request) {
   if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const agents = await prisma.agent.findMany();
+  // Unpaid, overdue and ended accounts get no new plan until they pay.
+  const agents = (await prisma.agent.findMany()).filter(canProduce);
   let planned = 0;
   const failed: string[] = [];
   for (const agent of agents) {

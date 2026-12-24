@@ -14,6 +14,7 @@ import {
   logActivity,
 } from "@/lib/assistant";
 import { canOrder, contentType, creditsFor, swapsFor, type ContentTypeKey } from "@/lib/plans";
+import { hasAccess } from "@/lib/access";
 import { audienceForRole, audienceOf, BROKER_ROLE } from "@/lib/audience";
 import { bannedClaims } from "@/lib/broker";
 import { parseAnswers } from "@/lib/onboarding";
@@ -24,7 +25,8 @@ type Result = { ok: true; [k: string]: unknown } | { ok: false; error: string; n
 async function me() {
   const id = await getSessionAgentId();
   if (!id) return null;
-  return prisma.agent.findUnique({ where: { id } });
+  const agent = await prisma.agent.findUnique({ where: { id } });
+  return agent && hasAccess(agent) ? agent : null;
 }
 
 async function myItem(agentId: string, id: string) {

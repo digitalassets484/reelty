@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { imageGenProvider } from "@/lib/integrations";
-import { getSessionAgentId } from "@/lib/auth";
+import { getCurrentAgent } from "@/lib/auth";
+import { hasAccess } from "@/lib/access";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
-  const agentId = await getSessionAgentId();
-  if (!agentId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const agent = await getCurrentAgent();
+  if (!agent) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!hasAccess(agent)) return NextResponse.json({ error: "payment-required" }, { status: 402 });
 
   const { prompt } = await req.json().catch(() => ({ prompt: "" }));
   if (!prompt) return NextResponse.json({ error: "no-prompt" }, { status: 400 });

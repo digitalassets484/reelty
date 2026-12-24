@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Topbar } from "@/components/dashboard/Topbar";
 import { useDashboard } from "@/components/DashboardProvider";
 import { PLANS, platformLabel } from "@/lib/mock-data";
-import { startCheckout } from "@/app/billing-actions";
+import { openBillingPortal, startCheckout } from "@/app/billing-actions";
 import { updateProfile, toggleSocial, setApprove as persistApprove } from "@/app/settings-actions";
 import { FileUpload } from "@/components/dashboard/FileUpload";
 import { setAiReplies, updateAssistantSettings } from "@/app/assistant-actions";
@@ -18,7 +18,8 @@ export default function SettingsPage() {
   const [aiReplies, setAi] = useState(agent.aiRepliesOptIn);
   const broker = agent.audience === "broker";
   const plan = PLANS.find((p) => p.name === agent.plan) ?? PLANS[1];
-  const billingError = useSearchParams().get("billing") === "error";
+  const billing = useSearchParams().get("billing");
+  const billingError = billing === "error";
 
   return (
     <>
@@ -253,6 +254,11 @@ export default function SettingsPage() {
               We couldn&apos;t open checkout, so your plan hasn&apos;t changed. Please try again in a minute, or contact us.
             </p>
           )}
+          {billing === "portal" && (
+            <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+              We couldn&apos;t open your billing page. Please try again in a minute, or contact us.
+            </p>
+          )}
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             {PLANS.map((p) => {
               const current = p.name === agent.plan;
@@ -278,6 +284,12 @@ export default function SettingsPage() {
               );
             })}
           </div>
+          {agent.canManageBilling && (
+            <form action={openBillingPortal} className="mt-4 flex flex-wrap items-center gap-3">
+              <button className="btn-ghost !py-2 text-sm">Card, invoices or cancel</button>
+              <span className="text-xs text-ink/45">Cancel any time. Everything you made stays saved.</span>
+            </form>
+          )}
           <p className="mt-3 text-xs text-ink/45">Plus a one-time setup fee, waived on annual plans.</p>
         </section>
       </div>

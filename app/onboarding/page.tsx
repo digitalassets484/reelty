@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentAgent } from "@/lib/auth";
 import { confirmCheckoutSession } from "@/lib/billing";
 import { parseAnswers } from "@/lib/onboarding";
+import { hasAccess } from "@/lib/access";
 import { audienceOf } from "@/lib/audience";
 import { TIMEZONES } from "@/lib/zone";
 import { prisma } from "@/lib/db";
@@ -20,11 +21,13 @@ export default async function OnboardingPage({ searchParams }: { searchParams: S
   if (!agent) redirect("/login?next=/onboarding");
 
   // Back from Stripe: confirm the payment here so the client never waits on the webhook.
-  if (searchParams.session_id && agent.onboardingStage === "live" && !agent.onboardingSubmittedAt) {
+  if (searchParams.session_id && (!hasAccess(agent) || (agent.onboardingStage === "live" && !agent.onboardingSubmittedAt))) {
     if (await confirmCheckoutSession(agent.id, searchParams.session_id)) {
       agent = (await prisma.agent.findUnique({ where: { id: agent.id } }))!;
     }
   }
+
+  if (!hasAccess(agent)) redirect(searchParams.session_id ? "/choose-plan?billing=checking" : "/choose-plan");
 
   // The owner can preview the questionnaire as a client sees it (nothing is saved).
   const preview = agent.isOwner && searchParams.preview === "1";
